@@ -29,3 +29,7 @@ Next.js 16.5.1 + React 19.3. Según `AGENTS.md`, las APIs y convenciones pueden 
 - TypeScript en modo `strict`.
 - Fuentes Geist (Sans/Mono) cargadas con `next/font/google` en `app/layout.tsx`.
 - Rama actual `master`; la rama principal para PRs es `main`.
+
+## Skills
+
+Usa siempre /front-desing para diseñar la interfaz de usuario.
