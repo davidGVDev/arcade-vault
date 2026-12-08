@@ -1,6 +1,6 @@
 # SPEC 01 — MVP visual de Arcade Vault (todas las pantallas)
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** ninguna (parte del esqueleto de Create Next App con estilos ya portados a `app/globals.css`)
 > **Fecha:** 2026-12-08
 > **Objetivo:** Implementar en Next.js las cinco pantallas de `references/templates/` (biblioteca, detalle, reproductor, acceso y Salón de la Fama) con datos mock, sin ningún juego real.
@@ -100,23 +100,23 @@ Cada paso deja la app compilando y ejecutable. Antes de escribir código, leer l
 
 ## Criterios de aceptación
 
-- [ ] `npm run build` y `npm run lint` terminan sin errores.
-- [ ] Las rutas `/`, `/juegos/caida`, `/juegos/caida/jugar`, `/login` y `/salon` cargan sin errores en la consola del navegador.
-- [ ] `/juegos/no-existe` y `/juegos/no-existe/jugar` muestran la página 404.
-- [ ] La biblioteca muestra 8 tarjetas; el chip «PUZZLE» deja solo «CAÍDA».
-- [ ] Escribir «zzz» en el buscador muestra «NO HAY RESULTADOS».
-- [ ] Pulsar una tarjeta o su botón «JUGAR» navega a `/juegos/<id>`.
-- [ ] El detalle muestra título, descripción, tres estadísticas y 10 filas de ranking; «JUGAR AHORA» va a `/juegos/<id>/jugar` y «VOLVER AL VAULT» a `/`.
-- [ ] En el reproductor la puntuación aumenta sola; «PAUSA» la detiene y muestra «EN PAUSA»; «REANUDAR» la retoma.
-- [ ] «FIN» abre el modal con la puntuación final; «GUARDAR PUNTUACIÓN» muestra «PUNTUACIÓN GUARDADA_» y añade una entrada a `av_scores` en `localStorage`.
-- [ ] «JUGAR DE NUEVO» reinicia puntuación, vidas y nivel; «SALIR» vuelve al detalle.
-- [ ] En `/login`, entrar con el usuario «px_kai» redirige a `/` y el Nav muestra «PX_KAI ▾»; recargar la página conserva la sesión.
-- [ ] «JUGAR COMO INVITADO» redirige a `/` sin sesión; el Nav muestra «Iniciar Sesión».
-- [ ] Pulsar el nombre de usuario en el Nav cierra la sesión y elimina `av_user`.
-- [ ] La pestaña «CREAR CUENTA» muestra el campo de correo; «INICIAR SESIÓN» lo oculta.
-- [ ] En `/salon` cambiar de pestaña actualiza podio y tabla (12 filas); con sesión aparece «▸ TU MEJOR MARCA EN <JUEGO>», sin sesión no.
-- [ ] A 375 px de ancho el Nav muestra la hamburguesa y el panel lateral abre y cierra con el fondo oscuro.
-- [ ] Ninguna pantalla genera avisos de hidratación en la consola.
+- [x] `npm run build` y `npm run lint` terminan sin errores.
+- [x] Las rutas `/`, `/juegos/caida`, `/juegos/caida/jugar`, `/login` y `/salon` cargan sin errores en la consola del navegador.
+- [x] `/juegos/no-existe` y `/juegos/no-existe/jugar` muestran la página 404.
+- [x] La biblioteca muestra 8 tarjetas; el chip «PUZZLE» deja solo «CAÍDA».
+- [x] Escribir «zzz» en el buscador muestra «NO HAY RESULTADOS».
+- [x] Pulsar una tarjeta o su botón «JUGAR» navega a `/juegos/<id>`.
+- [x] El detalle muestra título, descripción, tres estadísticas y 10 filas de ranking; «JUGAR AHORA» va a `/juegos/<id>/jugar` y «VOLVER AL VAULT» a `/`.
+- [x] En el reproductor la puntuación aumenta sola; «PAUSA» la detiene y muestra «EN PAUSA»; «REANUDAR» la retoma.
+- [x] «FIN» abre el modal con la puntuación final; «GUARDAR PUNTUACIÓN» muestra «PUNTUACIÓN GUARDADA_» y añade una entrada a `av_scores` en `localStorage`.
+- [x] «JUGAR DE NUEVO» reinicia puntuación, vidas y nivel; «SALIR» vuelve al detalle.
+- [x] En `/login`, entrar con el usuario «px_kai» redirige a `/` y el Nav muestra «PX_KAI ▾»; recargar la página conserva la sesión.
+- [x] «JUGAR COMO INVITADO» redirige a `/` sin sesión; el Nav muestra «Iniciar Sesión».
+- [x] Pulsar el nombre de usuario en el Nav cierra la sesión y elimina `av_user`.
+- [x] La pestaña «CREAR CUENTA» muestra el campo de correo; «INICIAR SESIÓN» lo oculta.
+- [x] En `/salon` cambiar de pestaña actualiza podio y tabla (12 filas); con sesión aparece «▸ TU MEJOR MARCA EN <JUEGO>», sin sesión no.
+- [x] A 375 px de ancho el Nav muestra la hamburguesa y el panel lateral abre y cierra con el fondo oscuro.
+- [x] Ninguna pantalla genera avisos de hidratación en la consola.
 
 ---
 
