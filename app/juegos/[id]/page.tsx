@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { GAMES } from "@/lib/games";
@@ -20,9 +21,30 @@ export async function generateMetadata({
   };
 }
 
-export default async function GameDetailPage({
+function Loading() {
+  return (
+    <div
+      className="pixel neon-cyan"
+      style={{ fontSize: 12, padding: 80, textAlign: "center" }}
+    >
+      CARGANDO_
+    </div>
+  );
+}
+
+export default function GameDetailPage({ params }: PageProps<"/juegos/[id]">) {
+  return (
+    <Suspense fallback={<Loading />}>
+      <GameDetail params={params} />
+    </Suspense>
+  );
+}
+
+async function GameDetail({
   params,
-}: PageProps<"/juegos/[id]">) {
+}: {
+  params: PageProps<"/juegos/[id]">["params"];
+}) {
   const { id } = await params;
   const game = GAMES.find((g) => g.id === id);
   if (!game) notFound();
