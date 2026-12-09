@@ -1,6 +1,6 @@
 # SPEC 03 — Página «Acerca de» en `/about` con formulario de contacto por Resend
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 01 (Nav, Footer, estilos base) y SPEC 02 (`Reveal`, enlace «Acerca de» deshabilitado en el Nav)
 > **Fecha:** 2026-12-08
 > **Objetivo:** Implementar la pantalla «Acerca de» de `references/templates/home-about/about.jsx` en `/about` y hacer que su formulario de contacto envíe un correo real con Resend mediante una Server Action.
