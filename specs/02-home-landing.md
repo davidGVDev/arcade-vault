@@ -1,6 +1,6 @@
 # SPEC 02 — Home (landing page) en `/` y biblioteca en `/games`
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 01 (Nav, Footer, `GAMES`, `GameCard`, `Library`, `SessionProvider` y estilos base ya implementados)
 > **Fecha:** 2026-12-08
 > **Objetivo:** Implementar la landing page de `references/templates/home-about/home.jsx` en `/` con datos mock y mover la biblioteca actual a `/games`.
