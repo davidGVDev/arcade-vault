@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { GAMES } from "@/lib/games";
 import {
@@ -12,6 +13,12 @@ import { FeatureIcon } from "@/components/home/feature-icon";
 import { FloatingSilhouettes } from "@/components/home/floating-silhouettes";
 import { MiniCard } from "@/components/home/mini-card";
 import { Reveal } from "@/components/home/reveal";
+
+export const metadata: Metadata = {
+  title: "Arcade Vault · Juega clásicos online y compite por puntos",
+  description:
+    "Juega los mejores arcades clásicos en tu navegador, gratis y sin descargas, y compite en el ranking global de Arcade Vault.",
+};
 
 const fmt = (n: number) => n.toLocaleString("es-ES");
 
@@ -43,10 +50,10 @@ export default function Home() {
               ✦ CREAR CUENTA
             </Link>
           </div>
-          <div className="hero-scroll" aria-hidden="true">
-            <span>DESLIZA</span>
-            <span className="arrow">▼</span>
-          </div>
+        </div>
+        <div className="hero-scroll" aria-hidden="true">
+          <span>DESLIZA</span>
+          <span className="arrow">▼</span>
         </div>
       </section>
 
