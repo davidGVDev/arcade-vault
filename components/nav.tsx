@@ -5,12 +5,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession } from "@/components/session-provider";
 
-type Section = "inicio" | "biblioteca" | "salon" | "auth";
+type Section = "inicio" | "biblioteca" | "salon" | "about" | "auth";
 
 function sectionOf(pathname: string): Section | null {
   if (pathname === "/") return "inicio";
   if (pathname.startsWith("/games") || pathname.startsWith("/juegos")) return "biblioteca";
   if (pathname.startsWith("/salon")) return "salon";
+  if (pathname.startsWith("/about")) return "about";
   if (pathname.startsWith("/login")) return "auth";
   return null;
 }
@@ -42,7 +43,9 @@ export function Nav() {
           <Link href="/salon" className={cls("salon")}>
             Salón de la Fama
           </Link>
-          <a aria-disabled="true">Acerca de</a>
+          <Link href="/about" className={cls("about")}>
+            Acerca de
+          </Link>
         </div>
         <div className="spacer"></div>
         <div className="coin-counter">
@@ -84,7 +87,9 @@ export function Nav() {
         <Link href="/salon" className={cls("salon")} onClick={close}>
           Salón de la Fama
         </Link>
-        <a aria-disabled="true">Acerca de</a>
+        <Link href="/about" className={cls("about")} onClick={close}>
+          Acerca de
+        </Link>
         <Link href="/login" className={cls("auth")} onClick={close}>
           {user ? "Cuenta" : "Iniciar Sesión"}
         </Link>
