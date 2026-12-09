@@ -1296,3 +1296,7 @@ a { color: inherit; text-decoration: none; }
 .term-body .dim { color: var(--ink-dim); }
 .term-body .success { margin-top: 12px; color: var(--green); text-shadow: 0 0 6px rgba(0,255,136,0.45); font-weight: 700; white-space: pre-wrap; }
 .term-body .caret { animation: blink 1s steps(1) infinite; }
+
+/* contact form: estados añadidos por el SPEC 03 (la plantilla no los tenía) */
+.contact-error { margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--magenta); background: rgba(255,0,110,0.08); color: var(--magenta); font-size: 12px; line-height: 1.6; letter-spacing: 0.04em; text-shadow: 0 0 6px rgba(255,0,110,0.4); }
+.contact-form .btn:disabled { opacity: 0.5; cursor: wait; pointer-events: none; }
