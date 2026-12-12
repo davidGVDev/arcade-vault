@@ -1,6 +1,6 @@
 # SPEC 04 — Integración base de Supabase
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 03 (`.env.example` ya creado)
 > **Fecha:** 2026-12-12
 > **Objetivo:** Dejar Supabase integrado en la aplicación, con clientes de navegador y de servidor conectados al proyecto remoto, sin tablas ni autenticación.
