@@ -3,28 +3,21 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useSession } from "@/components/session-provider";
-import { GAMES } from "@/lib/games";
+import type { Game } from "@/lib/games";
 import { seededScores } from "@/lib/scores";
 
-export function HallOfFame() {
+export function HallOfFame({ games }: { games: Game[] }) {
   const { user } = useSession();
-  const [tab, setTab] = useState(GAMES[0].id);
+  const [tab, setTab] = useState(games[0].id);
   const rows = useMemo(() => seededScores(tab.length * 23 + 7, 12), [tab]);
-  const game = GAMES.find((g) => g.id === tab) ?? GAMES[0];
+  const game = games.find((g) => g.id === tab) ?? games[0];
   const youRank = 8 + (tab.length % 4);
   const youScore = rows[5].score - 2400;
 
   return (
-    <div className="av-hall fade-in">
-      <div className="hall-head">
-        <h1>SALÓN DE LA FAMA</h1>
-        <p className="pixel" style={{ fontSize: 10 }}>
-          LOS NOMBRES QUE NUNCA SE BORRAN DE LA PANTALLA
-        </p>
-      </div>
-
+    <>
       <div className="hall-tabs">
-        {GAMES.map((g) => (
+        {games.map((g) => (
           <button
             key={g.id}
             className={"chip" + (tab === g.id ? " active" : "")}
@@ -121,6 +114,6 @@ export function HallOfFame() {
           VOLVER A LA BIBLIOTECA
         </Link>
       </div>
-    </div>
+    </>
   );
 }

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { GAMES } from "@/lib/games";
+import { Suspense } from "react";
+import { CatalogError, CatalogLoading } from "@/components/catalog-status";
 import {
   FAQ,
   FEATURES,
@@ -13,6 +14,7 @@ import { FeatureIcon } from "@/components/home/feature-icon";
 import { FloatingSilhouettes } from "@/components/home/floating-silhouettes";
 import { MiniCard } from "@/components/home/mini-card";
 import { Reveal } from "@/components/home/reveal";
+import { getGames } from "@/lib/queries";
 
 export const metadata: Metadata = {
   title: "Arcade Vault · Juega clásicos online y compite por puntos",
@@ -21,6 +23,13 @@ export const metadata: Metadata = {
 };
 
 const fmt = (n: number) => n.toLocaleString("es-ES");
+
+async function GamesPreview() {
+  const games = await getGames();
+  if (!games.ok) return <CatalogError />;
+
+  return games.data.slice(0, 6).map((g) => <MiniCard key={g.id} game={g} />);
+}
 
 export default function Home() {
   return (
@@ -87,9 +96,9 @@ export default function Home() {
           <div className="section-rule"></div>
         </div>
         <div className="mini-rail">
-          {GAMES.slice(0, 6).map((g) => (
-            <MiniCard key={g.id} game={g} />
-          ))}
+          <Suspense fallback={<CatalogLoading />}>
+            <GamesPreview />
+          </Suspense>
         </div>
         <div style={{ textAlign: "center", marginTop: 24 }}>
           <Link href="/games" className="btn lg">

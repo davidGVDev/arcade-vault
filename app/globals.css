@@ -1357,3 +1357,10 @@ a { color: inherit; text-decoration: none; }
   .div-pixels span, .term-body .caret, .contact-form.shake { animation: none; }
   .highlight, .contact-form { transition: none; }
 }
+
+/* catálogo: estados de carga y de error (SPEC 06). `grid-column` los centra dentro de una rejilla. */
+.catalog-status { grid-column: 1 / -1; padding: 64px 16px; text-align: center; font-size: 12px; }
+.catalog-status .blink { animation: blink 1.2s steps(1,end) infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .catalog-status .blink { animation: none; }
+}
