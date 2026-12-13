@@ -6,9 +6,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Arcade Vault: plataforma para jugar online y competir por puntos. La interfaz está en español. Estado actual:
 
-- Todas las pantallas están implementadas; la mayoría de los datos son mock.
+- Todas las pantallas están implementadas. El catálogo de juegos y las puntuaciones están en Supabase; el resto de datos (landing, `best` y `plays`) son de muestra.
 - Asteroids es el único juego real. El resto de juegos del catálogo usa una simulación en el reproductor.
-- La sesión es mock (`localStorage`). Supabase está integrado, pero sin tablas ni autenticación, y ninguna pantalla lo usa todavía.
+- La sesión es mock (`localStorage`). No hay autenticación: las puntuaciones se guardan con un nombre libre.
+- Sin Supabase (caído o sin variables) no se puede abrir ningún juego: las pantallas muestran un mensaje de error.
 - El formulario de contacto de `/about` envía correos reales con Resend.
 
 ## Flujo de trabajo (Spec Driven Design)
@@ -34,19 +35,28 @@ Arcade Vault: plataforma para jugar online y competir por puntos. La interfaz es
 | --- | --- |
 | `/` | Landing page (datos en `lib/home.ts`) |
 | `/games` | Biblioteca con buscador y filtro por categoría |
-| `/juegos/[id]` | Detalle del juego y ranking mock |
-| `/juegos/[id]/jugar` | Reproductor |
+| `/juegos/[id]` | Detalle del juego y ranking (10 mejores) |
+| `/juegos/[id]/jugar` | Reproductor (Server Action `saveScore` en `jugar/actions.ts`) |
 | `/login` | Acceso mock |
-| `/salon` | Salón de la Fama (ranking mock) |
+| `/salon` | Salón de la Fama (podio y 12 mejores por juego) |
 | `/about` | Acerca de y contacto (Server Action en `app/about/actions.ts`) |
 
 ### Código
 
 - `components/`: componentes de UI. Los propios de una pantalla van en subcarpetas (`home/`, `about/`).
-- `lib/games.ts`: catálogo `GAMES` y `CATS`; `lib/scores.ts`: ranking mock determinista (`seededScores`).
+- `lib/games.ts`: tipos del catálogo y `CATS`. Los juegos están en la tabla `games`.
+- `lib/queries.ts` (solo servidor): `getGames`, `getGame` y `getTopScores`. Devuelven `{ ok: false }` si la lectura falla. Sin caché: el componente que las use va dentro de `<Suspense>`.
+- `lib/scores.ts`: tipo `ScoreRow` y validación de puntuaciones, compartidos entre cliente y servidor.
+- `components/catalog-status.tsx` y `components/ranking-status.tsx`: estados de carga, vacío y error.
 - `lib/contact.ts`: validación compartida entre cliente y servidor.
-- `lib/supabase/`: `client.ts` (componentes de cliente), `server.ts` (Server Components, Server Actions y Route Handlers) y `env.ts`. El cliente de servidor lee cookies, así que el componente que lo use debe ir dentro de `<Suspense>`.
-- `components/session-provider.tsx`: sesión mock (`useSession`), guardada en `av_user`. El reproductor escribe puntuaciones en `av_scores`, que nadie lee aún.
+- `lib/supabase/`: `client.ts` (componentes de cliente), `server.ts` (Server Components, Server Actions y Route Handlers), `env.ts` y `database.types.ts` (generado con el MCP; regenéralo tras cambiar el esquema). El cliente de servidor lee cookies, así que el componente que lo use debe ir dentro de `<Suspense>`.
+- `components/session-provider.tsx`: sesión mock (`useSession`), guardada en `av_user`.
+
+### Base de datos (`supabase/migrations/`)
+
+- `games` (catálogo, ordenado por `sort_order`) y `scores`, ambas con RLS. La clave publicable solo puede leerlas e insertar `game_id`, `name` y `score` en juegos con `has_leaderboard`.
+- Los cambios de esquema se aplican con el MCP (`apply_migration`) y el SQL se versiona en `supabase/migrations/` con la versión que registra el proyecto remoto. No se usa Supabase CLI.
+- Las puntuaciones no deseadas se borran desde el panel de Supabase.
 
 ### Juegos
 
@@ -54,7 +64,7 @@ Arcade Vault: plataforma para jugar online y competir por puntos. La interfaz es
 - `components/<juego>-game.tsx`: monta el canvas y gestiona el ciclo de vida del motor.
 - `components/game-player.tsx`: HUD, pausa y modal de fin de partida. Elige motor real o simulación según `game.id`.
 - Cache Components oculta las rutas sin desmontarlas y ejecuta la limpieza de los efectos: el motor y el estado del reproductor deben reiniciarse juntos.
-- Asteroids no guarda puntuaciones (decisión del SPEC 05).
+- El modal ofrece guardar la puntuación solo si el juego tiene `has_leaderboard` (hoy, Asteroids) y hay más de 0 puntos. El motor no sabe nada de Supabase.
 
 ## Referencias (`references/`)
 
@@ -69,7 +79,7 @@ Next.js 16.5.1 + React 19.3. Según `AGENTS.md`, las APIs y convenciones pueden 
 
 ## Configuración relevante (`next.config.ts`)
 
-- `cacheComponents: true` y `partialPrefetching: true`: el modelo de caché/renderizado de Cache Components está activo; consulta los docs antes de usar fetch/datos dinámicos en rutas.
+- `cacheComponents: true` y `partialPrefetching: true`: el modelo de caché/renderizado de Cache Components está activo; consulta los docs antes de usar fetch/datos dinámicos en rutas. En rutas dinámicas sin `generateStaticParams`, leer la URL (`usePathname`) exige `<Suspense>` (ver `components/nav.tsx`).
 - `experimental.agentFeedback: true`: `next dev` reescribe el bloque de feedback en `AGENTS.md`; mantén ese archivo versionado junto con tus cambios.
 - Tailwind CSS 4 se integra vía regla de Turbopack (`@tailwindcss/turbopack` para `*.css`), no con PostCSS.
 
