@@ -1,6 +1,6 @@
 # SPEC 06 — Tabla de juegos y leaderboard en Supabase
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 01 (catálogo, detalle, salón y reproductor), SPEC 04 (clientes de Supabase), SPEC 05 (juego Asteroids)
 > **Fecha:** 2026-12-13
 > **Objetivo:** Mover el catálogo de juegos a Supabase y guardar las puntuaciones de Asteroids, sin autenticación, para que se vean en un leaderboard real.
