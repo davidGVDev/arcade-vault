@@ -1,6 +1,6 @@
 # SPEC 05 — Juego Asteroids jugable en la plataforma
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 01 (catálogo, detalle, reproductor y estilos base)
 > **Fecha:** 2026-12-12
 > **Objetivo:** Portar el juego de `references/started-games/02-asteroids` a Next.js y hacerlo jugable en `/juegos/asteroids/jugar`, sustituyendo a la entrada «ROCAS», sin guardar ningún dato.
