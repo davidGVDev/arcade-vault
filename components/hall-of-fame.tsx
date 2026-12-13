@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { RankingStatus } from "@/components/ranking-status";
 import type { Game } from "@/lib/games";
 import type { ScoreRow } from "@/lib/scores";
 
@@ -23,7 +24,9 @@ export function HallOfFame({
   const [tab, setTab] = useState(
     () => (games.find((g) => g.hasLeaderboard) ?? games[0]).id,
   );
-  const rows = rankings[tab] ?? [];
+  const game = games.find((g) => g.id === tab) ?? games[0];
+  const ranking = rankings[game.id] ?? null;
+  const rows = ranking ?? [];
   const [first, second, third] = [0, 1, 2].map((i) => podiumPlace(rows[i]));
 
   return (
@@ -78,6 +81,7 @@ export function HallOfFame({
           <div>PUNTUACIÓN</div>
           <div>FECHA</div>
         </div>
+        <RankingStatus hasLeaderboard={game.hasLeaderboard} rows={ranking} />
         {rows.map((r, i) => (
           <div
             key={r.id}
