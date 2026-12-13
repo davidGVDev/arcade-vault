@@ -4,14 +4,74 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Proyecto
 
-Arcade Vault: plataforma para jugar online y competir por puntos. Actualmente es un esqueleto de Create Next App (solo `app/layout.tsx`, `app/page.tsx`, `app/globals.css`). El README indica que se desarrolla con Spec Driven Design (`/spec` y `/spec-impl`), usando las skills de `Klerith/fernando-skills` (`npx skills@latest add Klerith/fernando-skills`).
+Arcade Vault: plataforma para jugar online y competir por puntos. La interfaz está en español. Estado actual:
+
+- Todas las pantallas están implementadas. El catálogo de juegos y las puntuaciones están en Supabase; el resto de datos (landing, `best` y `plays`) son de muestra.
+- Asteroids es el único juego real. El resto de juegos del catálogo usa una simulación en el reproductor.
+- La sesión es mock (`localStorage`). No hay autenticación: las puntuaciones se guardan con un nombre libre.
+- Sin Supabase (caído o sin variables) no se puede abrir ningún juego: las pantallas muestran un mensaje de error.
+- El formulario de contacto de `/about` envía correos reales con Resend.
+
+## Flujo de trabajo (Spec Driven Design)
+
+- Los specs viven en `specs/NN-slug.md`. `/spec` los redacta y `/spec-impl` implementa uno aprobado; ambos los invoca el usuario.
+- `specs/.spec-config.yml`: `AutoCreateBranch: true` (crea la rama `spec-NN-slug`) y `AutoCommitSteps: false` (no hacer commits automáticos).
+- Los PR van contra `main`.
+- Antes de cambiar una funcionalidad, lee su spec: la sección «Fuera de alcance» explica qué falta a propósito.
 
 ## Comandos
 
 - `npm run dev` — servidor de desarrollo (Next.js con Turbopack)
 - `npm run build` / `npm run start` — build y servidor de producción
 - `npm run lint` — ESLint (v10, flat config en `eslint.config.mjs`)
-- No hay framework de tests configurado todavía.
+- `npx tsc --noEmit` — comprobación de tipos (`PageProps` y `LayoutProps` son tipos generados por `next dev`/`build`; ejecuta antes `npx next typegen` en un clon limpio)
+- No hay framework de tests configurado.
+
+## Arquitectura
+
+### Rutas (`app/`)
+
+| Ruta | Contenido |
+| --- | --- |
+| `/` | Landing page (datos en `lib/home.ts`) |
+| `/games` | Biblioteca con buscador y filtro por categoría |
+| `/juegos/[id]` | Detalle del juego y ranking (10 mejores) |
+| `/juegos/[id]/jugar` | Reproductor (Server Action `saveScore` en `jugar/actions.ts`) |
+| `/login` | Acceso mock |
+| `/salon` | Salón de la Fama (podio y 12 mejores por juego) |
+| `/about` | Acerca de y contacto (Server Action en `app/about/actions.ts`) |
+
+### Código
+
+- `components/`: componentes de UI. Los propios de una pantalla van en subcarpetas (`home/`, `about/`).
+- `lib/games.ts`: tipos del catálogo y `CATS`. Los juegos están en la tabla `games`.
+- `lib/queries.ts` (solo servidor): `getGames`, `getGame` y `getTopScores`. Devuelven `{ ok: false }` si la lectura falla. Sin caché: el componente que las use va dentro de `<Suspense>`.
+- `lib/scores.ts`: tipo `ScoreRow` y validación de puntuaciones, compartidos entre cliente y servidor.
+- `components/catalog-status.tsx` y `components/ranking-status.tsx`: estados de carga, vacío y error.
+- `lib/contact.ts`: validación compartida entre cliente y servidor.
+- `lib/supabase/`: `client.ts` (componentes de cliente), `server.ts` (Server Components, Server Actions y Route Handlers), `env.ts` y `database.types.ts` (generado con el MCP; regenéralo tras cambiar el esquema). El cliente de servidor lee cookies, así que el componente que lo use debe ir dentro de `<Suspense>`.
+- `components/session-provider.tsx`: sesión mock (`useSession`), guardada en `av_user`.
+
+### Base de datos (`supabase/migrations/`)
+
+- `games` (catálogo, ordenado por `sort_order`) y `scores`, ambas con RLS. La clave publicable solo puede leerlas e insertar `game_id`, `name` y `score` en juegos con `has_leaderboard`.
+- Los cambios de esquema se aplican con el MCP (`apply_migration`) y el SQL se versiona en `supabase/migrations/` con la versión que registra el proyecto remoto. No se usa Supabase CLI.
+- Las puntuaciones no deseadas se borran desde el panel de Supabase.
+
+### Juegos
+
+- `lib/<juego>/engine.ts`: motor en TypeScript sobre canvas, sin React. Expone `setPaused` y `destroy`, y notifica con `onStats` y `onGameOver`.
+- `components/<juego>-game.tsx`: monta el canvas y gestiona el ciclo de vida del motor.
+- `components/game-player.tsx`: HUD, pausa y modal de fin de partida. Elige motor real o simulación según `game.id`.
+- Cache Components oculta las rutas sin desmontarlas y ejecuta la limpieza de los efectos: el motor y el estado del reproductor deben reiniciarse juntos.
+- El modal ofrece guardar la puntuación solo si el juego tiene `has_leaderboard` (hoy, Asteroids) y hay más de 0 puntos. El motor no sabe nada de Supabase.
+
+## Referencias (`references/`)
+
+Material de origen para portar, no es parte de la app:
+
+- `templates/`: prototipo visual (React con CDN) del que se portan las pantallas.
+- `started-games/`: juegos en JavaScript puro (Asteroids, Tetris, Arkanoid). Sus `CLAUDE.md` y skills propias se refieren solo a esos prototipos.
 
 ## Next.js: versión con cambios incompatibles
 
@@ -19,17 +79,27 @@ Next.js 16.5.1 + React 19.3. Según `AGENTS.md`, las APIs y convenciones pueden 
 
 ## Configuración relevante (`next.config.ts`)
 
-- `cacheComponents: true` y `partialPrefetching: true`: el modelo de caché/renderizado de Cache Components está activo; consulta los docs antes de usar fetch/datos dinámicos en rutas.
+- `cacheComponents: true` y `partialPrefetching: true`: el modelo de caché/renderizado de Cache Components está activo; consulta los docs antes de usar fetch/datos dinámicos en rutas. En rutas dinámicas sin `generateStaticParams`, leer la URL (`usePathname`) exige `<Suspense>` (ver `components/nav.tsx`).
 - `experimental.agentFeedback: true`: `next dev` reescribe el bloque de feedback en `AGENTS.md`; mantén ese archivo versionado junto con tus cambios.
-- Tailwind CSS 4 se integra vía regla de Turbopack (`@tailwindcss/turbopack` para `*.css`), no con PostCSS. Los estilos entran por `@import "tailwindcss"` en `app/globals.css`, con tokens de tema en `@theme inline`.
+- Tailwind CSS 4 se integra vía regla de Turbopack (`@tailwindcss/turbopack` para `*.css`), no con PostCSS.
+
+## Estilos
+
+- Todo entra por `app/globals.css`: `@import "tailwindcss"`, tokens en `@theme inline` (`av-*`, `font-pixel`) y el tema Arcade Vault con clases propias (`btn`, `chip`, `pixel`, `neon-cyan`...).
+- Reutiliza esas clases y variables antes de crear otras nuevas.
+- Fuentes cargadas con `next/font/google` en `app/layout.tsx`: Press Start 2P, JetBrains Mono y Courier Prime.
+
+## Entorno
+
+- Variables en `.env.local`, documentadas en `.env.example`. Las de Resend son solo de servidor; las `NEXT_PUBLIC_SUPABASE_*` llegan al navegador. Nunca uses la clave `service_role` en el cliente.
+- `.mcp.json` configura el servidor MCP de Supabase del proyecto remoto.
 
 ## Convenciones
 
 - Alias de imports: `@/*` apunta a la raíz del proyecto.
 - TypeScript en modo `strict`.
-- Fuentes Geist (Sans/Mono) cargadas con `next/font/google` en `app/layout.tsx`.
-- Rama actual `master`; la rama principal para PRs es `main`.
+- Comentarios y textos de la interfaz en español.
 
 ## Skills
 
-Usa siempre /front-desing para diseñar la interfaz de usuario.
+Usa siempre `/frontend-design` para diseñar la interfaz de usuario.

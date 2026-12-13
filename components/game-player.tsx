@@ -1,10 +1,18 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useState } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import Link from "next/link";
+import { saveScore } from "@/app/juegos/[id]/jugar/actions";
 import { AsteroidsGameCanvas } from "@/components/asteroids-game";
 import { useSession } from "@/components/session-provider";
 import type { Game } from "@/lib/games";
+import { normalizeName, SCORE_LIMITS } from "@/lib/scores";
 
 interface Run {
   score: number;
@@ -14,24 +22,11 @@ interface Run {
 
 const INITIAL_RUN: Run = { score: 0, lives: 3, level: 1 };
 
-interface StoredScore {
-  game: string;
-  score: number;
-  name: string;
-  at: number;
-}
+type SaveState =
+  | { status: "idle" | "saving" | "saved" }
+  | { status: "error"; message: string };
 
-function saveScore(entry: Omit<StoredScore, "at">) {
-  try {
-    const raw = localStorage.getItem("av_scores");
-    const parsed: unknown = raw ? JSON.parse(raw) : [];
-    const all: StoredScore[] = Array.isArray(parsed) ? parsed : [];
-    all.push({ ...entry, at: Date.now() });
-    localStorage.setItem("av_scores", JSON.stringify(all));
-  } catch {
-    // localStorage bloqueado: la app funciona sin persistencia
-  }
-}
+const IDLE: SaveState = { status: "idle" };
 
 export function GamePlayer({ game }: { game: Game }) {
   const { user } = useSession();
@@ -40,12 +35,17 @@ export function GamePlayer({ game }: { game: Game }) {
   const [run, setRun] = useState<Run>(INITIAL_RUN);
   const [paused, setPaused] = useState(false);
   const [over, setOver] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [save, setSave] = useState<SaveState>(IDLE);
+  // Identifica la partida: una respuesta que llega tarde no afecta a la siguiente.
+  const matchRef = useRef(0);
+  // Bloquea envíos repetidos antes de que React deshabilite el botón.
+  const savingRef = useRef(false);
   // Cambiar la key del canvas lo remonta y crea una partida nueva.
   const [match, setMatch] = useState(0);
   // null = sin editar: se usa el nombre de la sesión (que carga tras montar) o INVITADO
   const [nameEdit, setNameEdit] = useState<string | null>(null);
-  const name = nameEdit ?? user?.name ?? "INVITADO";
+  const name = nameEdit ?? (normalizeName(user?.name ?? "") || "INVITADO");
+  const canSave = game.hasLeaderboard && run.score > 0;
 
   // Puntuación simulada: solo corre en el cliente, dentro del efecto.
   useEffect(() => {
@@ -87,7 +87,9 @@ export function GamePlayer({ game }: { game: Game }) {
     setRun(INITIAL_RUN);
     setPaused(false);
     setOver(false);
-    setSaved(false);
+    setSave(IDLE);
+    matchRef.current += 1;
+    savingRef.current = false;
     setMatch((m) => m + 1);
   };
 
@@ -99,12 +101,40 @@ export function GamePlayer({ game }: { game: Game }) {
       setRun(INITIAL_RUN);
       setPaused(false);
       setOver(false);
+      setSave(IDLE);
+      matchRef.current += 1;
+      savingRef.current = false;
     };
   }, [isAsteroids]);
 
-  const handleSave = () => {
-    saveScore({ game: game.id, score: run.score, name });
-    setSaved(true);
+  const handleSave = async (e: FormEvent) => {
+    e.preventDefault();
+    if (savingRef.current || !normalizeName(name)) return;
+    savingRef.current = true;
+    const current = matchRef.current;
+    setSave({ status: "saving" });
+
+    let next: SaveState;
+    try {
+      const result = await saveScore({
+        gameId: game.id,
+        name,
+        score: run.score,
+      });
+      next = result.ok
+        ? { status: "saved" }
+        : { status: "error", message: result.error };
+    } catch {
+      // La petición no llegó al servidor.
+      next = {
+        status: "error",
+        message: "NO SE PUDO GUARDAR. INTÉNTALO DE NUEVO",
+      };
+    }
+
+    if (current !== matchRef.current) return;
+    savingRef.current = false;
+    setSave(next);
   };
 
   return (
@@ -228,23 +258,47 @@ export function GamePlayer({ game }: { game: Game }) {
             <h2>FIN DEL JUEGO</h2>
             <div className="final-label">PUNTUACIÓN FINAL</div>
             <div className="final">{run.score.toLocaleString("es-ES")}</div>
-            {/* Asteroids no guarda puntuaciones. */}
-            {!isAsteroids &&
-              (!saved ? (
-                <div className="input-row">
-                  <input
-                    value={name}
-                    onChange={(e) =>
-                      setNameEdit(e.target.value.toUpperCase().slice(0, 10))
-                    }
-                    placeholder="TUS INICIALES"
-                  />
-                  <button className="btn yellow" onClick={handleSave}>
-                    GUARDAR PUNTUACIÓN
-                  </button>
+            {canSave &&
+              (save.status === "saved" ? (
+                <div className="toast-saved" role="status">
+                  ▸ PUNTUACIÓN GUARDADA_
                 </div>
               ) : (
-                <div className="toast-saved">▸ PUNTUACIÓN GUARDADA_</div>
+                <form onSubmit={handleSave}>
+                  <div className="input-row">
+                    <input
+                      value={name}
+                      onChange={(e) =>
+                        setNameEdit(
+                          e.target.value
+                            .toUpperCase()
+                            .slice(0, SCORE_LIMITS.name),
+                        )
+                      }
+                      disabled={save.status === "saving"}
+                      placeholder="TUS INICIALES"
+                      aria-label="Tu nombre"
+                    />
+                    <button
+                      type="submit"
+                      className="btn yellow"
+                      disabled={
+                        save.status === "saving" || !normalizeName(name)
+                      }
+                    >
+                      {save.status === "saving"
+                        ? "GUARDANDO…"
+                        : save.status === "error"
+                          ? "REINTENTAR"
+                          : "GUARDAR PUNTUACIÓN"}
+                    </button>
+                  </div>
+                  {save.status === "error" && (
+                    <p className="contact-error" role="alert">
+                      {save.message}
+                    </p>
+                  )}
+                </form>
               ))}
             <div className="actions">
               <button className="btn" onClick={restart}>

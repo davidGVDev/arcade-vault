@@ -1,18 +1,16 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
+import { CatalogError } from "@/components/catalog-status";
 import { GamePlayer } from "@/components/game-player";
-import { GAMES } from "@/lib/games";
-
-export function generateStaticParams() {
-  return GAMES.map((g) => ({ id: g.id }));
-}
+import { getGame } from "@/lib/queries";
 
 export async function generateMetadata({
   params,
 }: PageProps<"/juegos/[id]/jugar">): Promise<Metadata> {
   const { id } = await params;
-  const game = GAMES.find((g) => g.id === id);
+  const result = await getGame(id);
+  const game = result.ok ? result.data : null;
   return { title: game ? `Jugando ${game.title} · Arcade Vault` : "Arcade Vault" };
 }
 
@@ -43,7 +41,9 @@ async function Player({
   params: PageProps<"/juegos/[id]/jugar">["params"];
 }) {
   const { id } = await params;
-  const game = GAMES.find((g) => g.id === id);
+  const result = await getGame(id);
+  if (!result.ok) return <CatalogError />;
+  const game = result.data;
   if (!game) notFound();
 
   return <GamePlayer game={game} />;

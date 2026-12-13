@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession } from "@/components/session-provider";
@@ -16,11 +16,23 @@ function sectionOf(pathname: string): Section | null {
   return null;
 }
 
+// En las rutas dinámicas la URL solo se conoce en la petición: hasta entonces
+// se muestra el menú sin ningún enlace activo.
 export function Nav() {
+  return (
+    <Suspense fallback={<NavView section={null} />}>
+      <ActiveNav />
+    </Suspense>
+  );
+}
+
+function ActiveNav() {
+  return <NavView section={sectionOf(usePathname())} />;
+}
+
+function NavView({ section }: { section: Section | null }) {
   const [open, setOpen] = useState(false);
-  const pathname = usePathname();
   const { user, logout } = useSession();
-  const section = sectionOf(pathname);
   const cls = (s: Section) => (section === s ? "active" : undefined);
   const close = () => setOpen(false);
 

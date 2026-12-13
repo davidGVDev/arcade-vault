@@ -2,18 +2,17 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { GAMES } from "@/lib/games";
-import { seededScores } from "@/lib/scores";
-
-export function generateStaticParams() {
-  return GAMES.map((g) => ({ id: g.id }));
-}
+import { CatalogError } from "@/components/catalog-status";
+import { RankingStatus } from "@/components/ranking-status";
+import { getGame, getTopScores } from "@/lib/queries";
 
 export async function generateMetadata({
   params,
 }: PageProps<"/juegos/[id]">): Promise<Metadata> {
   const { id } = await params;
-  const game = GAMES.find((g) => g.id === id);
+  const result = await getGame(id);
+  if (!result.ok) return { title: "Arcade Vault" };
+  const game = result.data;
   if (!game) return { title: "Juego no encontrado · Arcade Vault" };
   return {
     title: `${game.title} · Arcade Vault`,
@@ -46,10 +45,13 @@ async function GameDetail({
   params: PageProps<"/juegos/[id]">["params"];
 }) {
   const { id } = await params;
-  const game = GAMES.find((g) => g.id === id);
+  const result = await getGame(id);
+  if (!result.ok) return <CatalogError />;
+  const game = result.data;
   if (!game) notFound();
 
-  const scores = seededScores(id.length * 17 + 3, 10);
+  const ranking = game.hasLeaderboard ? await getTopScores(game.id, 10) : null;
+  const scores = ranking?.ok ? ranking.data : null;
 
   return (
     <div className="av-detail fade-in">
@@ -110,9 +112,10 @@ async function GameDetail({
       <aside>
         <div className="leaderboard">
           <h3>MEJORES PUNTUACIONES</h3>
-          {scores.map((r, i) => (
+          <RankingStatus hasLeaderboard={game.hasLeaderboard} rows={scores} />
+          {scores?.map((r, i) => (
             <div
-              key={r.name}
+              key={r.id}
               className={
                 "lb-row" +
                 (i === 0 ? " top1" : i === 1 ? " top2" : i === 2 ? " top3" : "")
