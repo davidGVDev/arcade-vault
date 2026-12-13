@@ -16,6 +16,8 @@ export interface Game {
   best: number;
   /** Ya formateado: "12.4K" */
   plays: string;
+  /** Solo los juegos con ranking guardan puntuaciones */
+  hasLeaderboard: boolean;
 }
 
 export const CATS = ["TODOS", "ARCADE", "PUZZLE", "SHOOTER", "VERSUS"] as const;
@@ -31,6 +33,7 @@ export const GAMES: Game[] = [
     color: "cyan",
     best: 28450,
     plays: "12.4K",
+    hasLeaderboard: false,
   },
   {
     id: "caida",
@@ -42,6 +45,7 @@ export const GAMES: Game[] = [
     color: "magenta",
     best: 184220,
     plays: "31.8K",
+    hasLeaderboard: false,
   },
   {
     id: "serpentina",
@@ -53,6 +57,7 @@ export const GAMES: Game[] = [
     color: "green",
     best: 7820,
     plays: "9.1K",
+    hasLeaderboard: false,
   },
   {
     id: "gloton",
@@ -64,6 +69,7 @@ export const GAMES: Game[] = [
     color: "yellow",
     best: 96400,
     plays: "27.2K",
+    hasLeaderboard: false,
   },
   {
     id: "invasores",
@@ -75,6 +81,7 @@ export const GAMES: Game[] = [
     color: "green",
     best: 54190,
     plays: "18.0K",
+    hasLeaderboard: false,
   },
   {
     id: "asteroids",
@@ -86,6 +93,7 @@ export const GAMES: Game[] = [
     color: "yellow",
     best: 41200,
     plays: "15.6K",
+    hasLeaderboard: true,
   },
   {
     id: "ranaria",
@@ -97,6 +105,7 @@ export const GAMES: Game[] = [
     color: "green",
     best: 18900,
     plays: "6.4K",
+    hasLeaderboard: false,
   },
   {
     id: "duelo-pixel",
@@ -108,5 +117,6 @@ export const GAMES: Game[] = [
     color: "cyan",
     best: 24,
     plays: "4.2K",
+    hasLeaderboard: false,
   },
 ];

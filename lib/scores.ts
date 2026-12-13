@@ -1,8 +1,9 @@
 export interface ScoreRow {
+  id: number;
   rank: number;
   name: string;
   score: number;
-  /** Formato "dd/mm/2026" */
+  /** Formato "dd/mm/aaaa" */
   date: string;
 }
 
@@ -29,6 +30,7 @@ export function seededScores(seed: number, count = 12): ScoreRow[] {
     const day = String(1 + Math.floor(rand() * 28)).padStart(2, "0");
     const mon = String(1 + Math.floor(rand() * 12)).padStart(2, "0");
     rows.push({
+      id: i + 1,
       rank: i + 1,
       name,
       score: Math.max(score, 1000),
