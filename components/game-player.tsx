@@ -41,6 +41,8 @@ export function GamePlayer({ game }: { game: Game }) {
   const [paused, setPaused] = useState(false);
   const [over, setOver] = useState(false);
   const [saved, setSaved] = useState(false);
+  // Cambiar la key del canvas lo remonta y crea una partida nueva.
+  const [match, setMatch] = useState(0);
   // null = sin editar: se usa el nombre de la sesión (que carga tras montar) o INVITADO
   const [nameEdit, setNameEdit] = useState<string | null>(null);
   const name = nameEdit ?? user?.name ?? "INVITADO";
@@ -63,6 +65,7 @@ export function GamePlayer({ game }: { game: Game }) {
     setPaused(false);
     setOver(false);
     setSaved(false);
+    setMatch((m) => m + 1);
   };
 
   // Cache Components oculta la ruta sin desmontarla y el motor se destruye:
@@ -134,6 +137,7 @@ export function GamePlayer({ game }: { game: Game }) {
         <div className="crt-screen">
           {isAsteroids ? (
             <AsteroidsGameCanvas
+              key={match}
               paused={paused || over}
               onStats={setRun}
               onGameOver={() => setOver(true)}
@@ -184,22 +188,24 @@ export function GamePlayer({ game }: { game: Game }) {
             <h2>FIN DEL JUEGO</h2>
             <div className="final-label">PUNTUACIÓN FINAL</div>
             <div className="final">{run.score.toLocaleString("es-ES")}</div>
-            {!saved ? (
-              <div className="input-row">
-                <input
-                  value={name}
-                  onChange={(e) =>
-                    setNameEdit(e.target.value.toUpperCase().slice(0, 10))
-                  }
-                  placeholder="TUS INICIALES"
-                />
-                <button className="btn yellow" onClick={handleSave}>
-                  GUARDAR PUNTUACIÓN
-                </button>
-              </div>
-            ) : (
-              <div className="toast-saved">▸ PUNTUACIÓN GUARDADA_</div>
-            )}
+            {/* Asteroids no guarda puntuaciones. */}
+            {!isAsteroids &&
+              (!saved ? (
+                <div className="input-row">
+                  <input
+                    value={name}
+                    onChange={(e) =>
+                      setNameEdit(e.target.value.toUpperCase().slice(0, 10))
+                    }
+                    placeholder="TUS INICIALES"
+                  />
+                  <button className="btn yellow" onClick={handleSave}>
+                    GUARDAR PUNTUACIÓN
+                  </button>
+                </div>
+              ) : (
+                <div className="toast-saved">▸ PUNTUACIÓN GUARDADA_</div>
+              ))}
             <div className="actions">
               <button className="btn" onClick={restart}>
                 JUGAR DE NUEVO
