@@ -60,6 +60,29 @@ export function GamePlayer({ game }: { game: Game }) {
     return () => clearInterval(t);
   }, [isAsteroids, over, paused]);
 
+  // Tecla P y pausa automática al perder el foco. Reanudar es siempre manual.
+  useEffect(() => {
+    if (!isAsteroids || over) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Con modificadores es un atajo del navegador (Ctrl+P imprime).
+      if (e.code !== "KeyP" || e.repeat) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      setPaused((p) => !p);
+    };
+    const pause = () => setPaused(true);
+    const handleVisibility = () => {
+      if (document.hidden) pause();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("blur", pause);
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("blur", pause);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, [isAsteroids, over]);
+
   const restart = () => {
     setRun(INITIAL_RUN);
     setPaused(false);
@@ -149,6 +172,23 @@ export function GamePlayer({ game }: { game: Game }) {
               <div className="enemy e2"></div>
               <div className="enemy e3"></div>
               <div className="player-ship"></div>
+            </div>
+          )}
+          {isAsteroids && (
+            <div className="keyboard-notice" role="note">
+              <p className="title pixel neon-yellow">Necesitas un teclado</p>
+              <p className="keys">
+                <span>
+                  <kbd>←</kbd>
+                  <kbd>→</kbd> girar
+                </span>
+                <span>
+                  <kbd>↑</kbd> impulsar
+                </span>
+                <span>
+                  <kbd>Espacio</kbd> disparar
+                </span>
+              </p>
             </div>
           )}
           {paused && (

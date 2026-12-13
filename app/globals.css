@@ -742,6 +742,48 @@ a { color: inherit; text-decoration: none; }
   50% { transform: translate(20px, 10px); }
 }
 
+/* asteroids: el canvas (800x600) llena la pantalla 4:3 */
+.asteroids-canvas {
+  position: absolute; inset: 0;
+  display: block;
+  width: 100%; height: 100%;
+  object-fit: contain;
+}
+
+/* Aviso de teclado, solo en dispositivos táctiles. Es una franja y no tapa
+   la pantalla: una tablet con teclado puede seguir jugando. */
+.keyboard-notice {
+  display: none;
+  position: absolute; inset: auto 0 0 0;
+  z-index: 6;
+  flex-direction: column; align-items: center; gap: 8px;
+  padding: 10px 12px 14px;
+  background: rgba(10, 10, 15, 0.92);
+  border-top: 2px solid var(--yellow);
+  text-align: center;
+}
+.keyboard-notice p { margin: 0; }
+.keyboard-notice .title { font-size: 10px; }
+.keyboard-notice .keys {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px;
+  font-size: 11px;
+  color: var(--ink);
+}
+.keyboard-notice kbd {
+  display: inline-block;
+  min-width: 20px;
+  margin-right: 3px;
+  padding: 0 5px;
+  font-family: var(--mono);
+  color: var(--cyan);
+  border: 1px solid var(--cyan);
+  border-bottom-width: 3px;
+  border-radius: 4px;
+}
+@media (hover: none) and (pointer: coarse) {
+  .keyboard-notice { display: flex; }
+}
+
 /* game over modal */
 .modal-bd {
   position: fixed; inset: 0; z-index: 80;
