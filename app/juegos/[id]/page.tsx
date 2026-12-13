@@ -3,8 +3,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CatalogError } from "@/components/catalog-status";
-import { getGame } from "@/lib/queries";
-import { seededScores } from "@/lib/scores";
+import { getGame, getTopScores } from "@/lib/queries";
 
 export async function generateMetadata({
   params,
@@ -50,7 +49,8 @@ async function GameDetail({
   const game = result.data;
   if (!game) notFound();
 
-  const scores = seededScores(id.length * 17 + 3, 10);
+  const ranking = game.hasLeaderboard ? await getTopScores(game.id, 10) : null;
+  const scores = ranking?.ok ? ranking.data : [];
 
   return (
     <div className="av-detail fade-in">
@@ -113,7 +113,7 @@ async function GameDetail({
           <h3>MEJORES PUNTUACIONES</h3>
           {scores.map((r, i) => (
             <div
-              key={r.name}
+              key={r.id}
               className={
                 "lb-row" +
                 (i === 0 ? " top1" : i === 1 ? " top2" : i === 2 ? " top3" : "")

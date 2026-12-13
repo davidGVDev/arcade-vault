@@ -7,37 +7,42 @@ export interface ScoreRow {
   date: string;
 }
 
-const PLAYERS = [
-  "PX_KAI", "NEONFOX", "Z3R0COOL", "M00NRYU", "VAULT_07", "GLITCHA",
-  "ATARI_KID", "CYBER_LU", "MAGENTA88", "SCANLINE", "BIT_LORD", "ARKADYA",
-  "DROID_X", "RGB_QUEEN", "PIXEL_DAD", "RETROVIRA", "VECTORX", "JOY_STK",
-];
+export const SCORE_LIMITS = { name: 10, score: 10_000_000 } as const;
 
-/** Ranking mock determinista (mismo algoritmo que la plantilla). */
-export function seededScores(seed: number, count = 12): ScoreRow[] {
-  let s = seed;
-  const rand = () => (s = (s * 9301 + 49297) % 233280) / 233280;
-  const used = new Set<string>();
-  const rows: ScoreRow[] = [];
-  for (let i = 0; i < count; i++) {
-    let name: string;
-    do {
-      name = PLAYERS[Math.floor(rand() * PLAYERS.length)];
-    } while (used.has(name) && used.size < PLAYERS.length);
-    used.add(name);
-    const base = Math.floor(50000 + rand() * 250000);
-    const score = base - i * Math.floor(2000 + rand() * 4000);
-    const day = String(1 + Math.floor(rand() * 28)).padStart(2, "0");
-    const mon = String(1 + Math.floor(rand() * 12)).padStart(2, "0");
-    rows.push({
-      id: i + 1,
-      rank: i + 1,
-      name,
-      score: Math.max(score, 1000),
-      date: `${day}/${mon}/2026`,
-    });
+/** Nombre tal como se guarda: sin espacios en los extremos, en mayúsculas y recortado. */
+export function normalizeName(raw: string): string {
+  // Se recorta por caracteres, como los cuenta la base de datos, y se vuelve a
+  // limpiar por si el corte deja un espacio al final.
+  return Array.from(raw.trim().toUpperCase())
+    .slice(0, SCORE_LIMITS.name)
+    .join("")
+    .trim();
+}
+
+/**
+ * Única definición de las reglas de una puntuación; se usa en cliente y en servidor.
+ * Devuelve el mensaje de error, o `null` si es válida.
+ */
+export function validateScore({
+  gameId,
+  name,
+  score,
+}: {
+  gameId: string;
+  name: string;
+  score: number;
+}): string | null {
+  if (!gameId) return "FALTA EL JUEGO";
+
+  const length = Array.from(name.trim()).length;
+  if (length === 0) return "ESCRIBE TU NOMBRE";
+  if (length > SCORE_LIMITS.name) {
+    return `EL NOMBRE ADMITE ${SCORE_LIMITS.name} CARACTERES COMO MÁXIMO`;
   }
-  return rows
-    .sort((a, b) => b.score - a.score)
-    .map((r, i) => ({ ...r, rank: i + 1 }));
+
+  if (!Number.isInteger(score) || score < 1 || score > SCORE_LIMITS.score) {
+    return "PUNTUACIÓN NO VÁLIDA";
+  }
+
+  return null;
 }
