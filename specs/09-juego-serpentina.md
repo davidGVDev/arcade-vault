@@ -1,6 +1,6 @@
 # SPEC 09 — Juego Serpentina jugable en la plataforma
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 05 (juego Asteroids), SPEC 06 (tabla de juegos y leaderboard), SPEC 07 (registro de motores)
 > **Fecha:** 2026-12-14
 > **Objetivo:** Crear desde cero el juego de la serpiente con las frutas de `references/source-assets/snake-assets`, hacerlo jugable en `/juegos/serpentina/jugar` y guardar sus puntuaciones.
