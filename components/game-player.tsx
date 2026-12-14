@@ -232,7 +232,7 @@ export function GamePlayer({ game }: { game: Game }) {
               <p className="title pixel neon-yellow">Necesitas un teclado</p>
               <p className="keys">
                 {engine.controls.map(({ keys, label }) => (
-                  <span key={label}>
+                  <span key={keys.join()}>
                     {keys.map((k) => (
                       <kbd key={k}>{k}</kbd>
                     ))}{" "}

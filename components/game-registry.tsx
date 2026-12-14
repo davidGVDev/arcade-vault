@@ -4,6 +4,7 @@ import type { ComponentType } from "react";
 import { AsteroidsGameCanvas } from "@/components/asteroids-game";
 import { BloqueBusterGameCanvas } from "@/components/bloque-buster-game";
 import { CaidaGameCanvas } from "@/components/caida-game";
+import { SerpentinaGameCanvas } from "@/components/serpentina-game";
 
 export type GameStats = { score: number } & Record<string, number>;
 
@@ -59,5 +60,17 @@ export const GAME_REGISTRY: Record<string, GameDefinition> = {
       { key: "level", label: "Nivel", format: "padded" },
     ],
     controls: [{ keys: ["←", "→"], label: "mover" }],
+  },
+  serpentina: {
+    Canvas: SerpentinaGameCanvas,
+    initialStats: { score: 0, fruits: 0, level: 1 },
+    hud: [
+      { key: "fruits", label: "Frutas", format: "number" },
+      { key: "level", label: "Nivel", format: "padded" },
+    ],
+    controls: [
+      { keys: ["←", "↑", "↓", "→"], label: "mover" },
+      { keys: ["W", "A", "S", "D"], label: "mover" },
+    ],
   },
 };
