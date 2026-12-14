@@ -31,6 +31,7 @@ La entrada «CAÍDA» del catálogo usa hoy la simulación del reproductor. El j
 - Controles de teclado: `←` `→` mover, `↓` bajar, `↑` o `X` rotar, `Espacio` caída instantánea.
 - Aviso de que se necesita teclado en dispositivos táctiles.
 - Canvas de 800×600 escalado a la pantalla CRT, con el tablero centrado y la siguiente pieza a un lado.
+- La pantalla CRT de «CAÍDA» se limita a la altura de la ventana para que el tablero se vea entero.
 - Piezas con la paleta neón de Arcade Vault.
 - Ajustes de interfaz diseñados con la skill `/frontend-design`.
 
@@ -185,6 +186,7 @@ La migración va después del motor para que nunca se puedan guardar puntuacione
 - [ ] En un dispositivo táctil emulado se ve el aviso de teclado.
 - [ ] Asteroids y los juegos simulados funcionan como antes.
 - [ ] `references/` no se modifica.
+- [ ] En una ventana de escritorio de 1280×900, el tablero de «CAÍDA» se ve entero sin hacer scroll.
 
 ---
 
@@ -197,6 +199,7 @@ La migración va después del motor para que nunca se puedan guardar puntuacione
 - **Sí:** mostrar una sola vida en el HUD. Decisión del usuario.
 - **Sí:** `Espacio` sin repetición. Decisión del usuario; el resto de teclas repiten como en el prototipo.
 - **Sí:** paleta neón de Arcade Vault. Decisión del usuario.
+- **Sí:** ajustar la pantalla CRT a la altura de la ventana, solo en «CAÍDA». Decisión del usuario durante la implementación.
 - **No:** *hold*, sonido ni otras mecánicas nuevas. Decisión del usuario.
 - **Sí:** crear el registro de motores, como pide el contrato técnico de los juegos.
 
