@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Arcade Vault: plataforma para jugar online y competir por puntos. La interfaz está en español. Estado actual:
 
 - Todas las pantallas están implementadas. El catálogo de juegos y las puntuaciones están en Supabase; el resto de datos (landing, `best` y `plays`) son de muestra.
-- Asteroids es el único juego real. El resto de juegos del catálogo usa una simulación en el reproductor.
+- Asteroids y Caída son los juegos reales. El resto de juegos del catálogo usa una simulación en el reproductor.
 - La sesión es mock (`localStorage`). No hay autenticación: las puntuaciones se guardan con un nombre libre.
 - Sin Supabase (caído o sin variables) no se puede abrir ningún juego: las pantallas muestran un mensaje de error.
 - El formulario de contacto de `/about` envía correos reales con Resend.
@@ -63,9 +63,11 @@ Arcade Vault: plataforma para jugar online y competir por puntos. La interfaz es
 
 - `lib/<juego>/engine.ts`: motor en TypeScript sobre canvas, sin React. Expone `setPaused` y `destroy`, y notifica con `onStats` y `onGameOver`.
 - `components/<juego>-game.tsx`: monta el canvas y gestiona el ciclo de vida del motor.
-- `components/game-player.tsx`: HUD, pausa y modal de fin de partida. Elige motor real o simulación según `game.id`.
+- `components/game-registry.tsx`: registro de motores por `game.id` (canvas, estadísticas iniciales, HUD y controles). Un juego real nuevo se añade aquí.
+- `components/game-player.tsx`: HUD, pausa y modal de fin de partida. Usa el motor del registro o, si el juego no está, la simulación.
+- Cada canvas necesita su clase en `app/globals.css`. El de Caída limita además la pantalla CRT a la altura de la ventana.
 - Cache Components oculta las rutas sin desmontarlas y ejecuta la limpieza de los efectos: el motor y el estado del reproductor deben reiniciarse juntos.
-- El modal ofrece guardar la puntuación solo si el juego tiene `has_leaderboard` (hoy, Asteroids) y hay más de 0 puntos. El motor no sabe nada de Supabase.
+- El modal ofrece guardar la puntuación solo si el juego tiene `has_leaderboard` (hoy, Asteroids y Caída) y hay más de 0 puntos. El motor no sabe nada de Supabase.
 
 ## Referencias (`references/`)
 
