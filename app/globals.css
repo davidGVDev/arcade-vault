@@ -744,6 +744,7 @@ a { color: inherit; text-decoration: none; }
 
 /* juegos con motor propio: el canvas (800x600) llena la pantalla 4:3 */
 .asteroids-canvas,
+.bloque-buster-canvas,
 .caida-canvas {
   position: absolute; inset: 0;
   display: block;
@@ -751,9 +752,11 @@ a { color: inherit; text-decoration: none; }
   object-fit: contain;
 }
 
-/* Caída: las piezas aterrizan abajo, así que la pantalla se limita a la altura
-   de la ventana. 300px es lo que ocupan la navegación, el HUD y el marco CRT;
-   48px, el relleno lateral del marco. */
+/* Caída y Bloque Buster: lo decisivo pasa abajo (las piezas que aterrizan, la
+   paleta), así que la pantalla se limita a la altura de la ventana. 300px es lo
+   que ocupan la navegación, el HUD y el marco CRT; 48px, el relleno lateral del
+   marco. */
+.crt:has(.bloque-buster-canvas),
 .crt:has(.caida-canvas) {
   width: min(100%, max(360px, calc((100dvh - 300px) * 4 / 3 + 48px)));
   margin-inline: auto;
@@ -791,6 +794,12 @@ a { color: inherit; text-decoration: none; }
 }
 @media (hover: none) and (pointer: coarse) {
   .keyboard-notice { display: flex; }
+}
+/* Bloque Buster: la paleta está abajo, así que la franja va arriba. */
+.crt-screen:has(.bloque-buster-canvas) .keyboard-notice {
+  inset: 0 0 auto 0;
+  border-top: 0;
+  border-bottom: 2px solid var(--yellow);
 }
 
 /* game over modal */
