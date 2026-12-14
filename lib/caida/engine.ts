@@ -38,7 +38,7 @@ const BLOCK = 30;
 const BOARD_X = (W - COLS * BLOCK) / 2;
 const BOARD_Y = 0;
 const NEXT_X = BOARD_X + COLS * BLOCK + 40;
-const NEXT_Y = 60;
+const NEXT_Y = 52;
 const NEXT_SIZE = 4 * BLOCK;
 
 // El índice de cada color es el valor de la celda en el tablero.
@@ -119,6 +119,9 @@ export function createCaidaGame(
   const context = canvas.getContext("2d");
   if (!context) throw new Error("No se pudo obtener el contexto 2D del canvas");
   const ctx: CanvasRenderingContext2D = context;
+  // El canvas no entiende var(): se lee la fuente pixel ya resuelta del tema.
+  const pixelFont =
+    getComputedStyle(canvas).getPropertyValue("--pixel").trim() || "monospace";
 
   // ── Estado ──────────────────────────────────────────────────────────────────
   const board: number[][] = Array.from({ length: ROWS }, () =>
@@ -243,9 +246,33 @@ export function createCaidaGame(
     drawBlock(BOARD_X + col * BLOCK, BOARD_Y + row * BLOCK, color, alpha);
   }
 
+  // Foso: paredes y suelo de neón, abierto por arriba, por donde caen las piezas.
+  function drawWell() {
+    const left = BOARD_X - 1;
+    const right = BOARD_X + COLS * BLOCK + 1;
+    const bottom = BOARD_Y + ROWS * BLOCK - 1;
+
+    ctx.fillStyle = "#0a0a0f";
+    ctx.fillRect(BOARD_X, BOARD_Y, COLS * BLOCK, ROWS * BLOCK);
+    drawGrid();
+
+    ctx.save();
+    ctx.strokeStyle = "#00f5ff";
+    ctx.lineWidth = 2;
+    ctx.shadowColor = "#00f5ff";
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.moveTo(left, BOARD_Y);
+    ctx.lineTo(left, bottom);
+    ctx.lineTo(right, bottom);
+    ctx.lineTo(right, BOARD_Y);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function drawGrid() {
-    ctx.strokeStyle = "#22222e";
-    ctx.lineWidth = 0.5;
+    ctx.strokeStyle = "rgba(0,245,255,0.09)";
+    ctx.lineWidth = 1;
     ctx.beginPath();
     for (let c = 1; c < COLS; c++) {
       ctx.moveTo(BOARD_X + c * BLOCK, BOARD_Y);
@@ -259,12 +286,12 @@ export function createCaidaGame(
   }
 
   function drawNext() {
-    ctx.fillStyle = "#8a8aa8";
-    ctx.font = "bold 16px monospace";
+    ctx.fillStyle = "#8a8fb5";
+    ctx.font = `12px ${pixelFont}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "alphabetic";
-    ctx.fillText("SIGUIENTE", NEXT_X + NEXT_SIZE / 2, NEXT_Y - 14);
-    ctx.strokeStyle = "#2a2a3a";
+    ctx.fillText("SIGUIENTE", NEXT_X + NEXT_SIZE / 2, NEXT_Y - 16);
+    ctx.strokeStyle = "rgba(0,245,255,0.18)";
     ctx.lineWidth = 2;
     ctx.strokeRect(NEXT_X, NEXT_Y, NEXT_SIZE, NEXT_SIZE);
 
@@ -282,10 +309,7 @@ export function createCaidaGame(
   function draw() {
     ctx.fillStyle = "#000";
     ctx.fillRect(0, 0, W, H);
-    drawGrid();
-    ctx.strokeStyle = "#2a2a3a";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(BOARD_X - 1, BOARD_Y, COLS * BLOCK + 2, ROWS * BLOCK);
+    drawWell();
 
     board.forEach((cells, r) =>
       cells.forEach((color, c) => {

@@ -742,8 +742,9 @@ a { color: inherit; text-decoration: none; }
   50% { transform: translate(20px, 10px); }
 }
 
-/* asteroids: el canvas (800x600) llena la pantalla 4:3 */
-.asteroids-canvas {
+/* juegos con motor propio: el canvas (800x600) llena la pantalla 4:3 */
+.asteroids-canvas,
+.caida-canvas {
   position: absolute; inset: 0;
   display: block;
   width: 100%; height: 100%;
