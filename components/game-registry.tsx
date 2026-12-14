@@ -1,0 +1,37 @@
+// Juegos con motor propio. Los que no están aquí usan la simulación del
+// reproductor.
+import type { ComponentType } from "react";
+import { AsteroidsGameCanvas } from "@/components/asteroids-game";
+
+export type GameStats = { score: number } & Record<string, number>;
+
+export interface GameCanvasProps {
+  paused: boolean;
+  onStats: (stats: GameStats) => void;
+  onGameOver: (finalScore: number) => void;
+}
+
+export interface GameDefinition {
+  Canvas: ComponentType<GameCanvasProps>;
+  initialStats: GameStats;
+  /** Estadísticas del HUD además de la puntuación */
+  hud: { key: string; label: string; format: "number" | "hearts" | "padded" }[];
+  /** Aviso de teclado en dispositivos táctiles */
+  controls: { keys: string[]; label: string }[];
+}
+
+export const GAME_REGISTRY: Record<string, GameDefinition> = {
+  asteroids: {
+    Canvas: AsteroidsGameCanvas,
+    initialStats: { score: 0, lives: 3, level: 1 },
+    hud: [
+      { key: "lives", label: "Vidas", format: "hearts" },
+      { key: "level", label: "Nivel", format: "padded" },
+    ],
+    controls: [
+      { keys: ["←", "→"], label: "girar" },
+      { keys: ["↑"], label: "impulsar" },
+      { keys: ["Espacio"], label: "disparar" },
+    ],
+  },
+};

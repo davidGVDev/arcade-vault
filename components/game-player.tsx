@@ -9,18 +9,42 @@ import {
 } from "react";
 import Link from "next/link";
 import { saveScore } from "@/app/juegos/[id]/jugar/actions";
-import { AsteroidsGameCanvas } from "@/components/asteroids-game";
+import {
+  GAME_REGISTRY,
+  type GameDefinition,
+  type GameStats,
+} from "@/components/game-registry";
 import { useSession } from "@/components/session-provider";
 import type { Game } from "@/lib/games";
 import { normalizeName, SCORE_LIMITS } from "@/lib/scores";
 
-interface Run {
-  score: number;
-  lives: number;
-  level: number;
-}
+// HUD de los juegos simulados.
+const SIMULATED: Pick<GameDefinition, "initialStats" | "hud"> = {
+  initialStats: { score: 0, lives: 3, level: 1 },
+  hud: [
+    { key: "lives", label: "Vidas", format: "hearts" },
+    { key: "level", label: "Nivel", format: "padded" },
+  ],
+};
 
-const INITIAL_RUN: Run = { score: 0, lives: 3, level: 1 };
+// Clase y texto de cada formato del HUD.
+const HUD_FORMATS: Record<
+  GameDefinition["hud"][number]["format"],
+  { className: string; format: (value: number) => string }
+> = {
+  number: {
+    className: "hud-stat",
+    format: (value) => value.toLocaleString("es-ES"),
+  },
+  hearts: {
+    className: "hud-stat lives",
+    format: (value) => "♥ ".repeat(value).trim() || "—",
+  },
+  padded: {
+    className: "hud-stat level",
+    format: (value) => String(value).padStart(2, "0"),
+  },
+};
 
 type SaveState =
   | { status: "idle" | "saving" | "saved" }
@@ -30,9 +54,10 @@ const IDLE: SaveState = { status: "idle" };
 
 export function GamePlayer({ game }: { game: Game }) {
   const { user } = useSession();
-  // Asteroids tiene motor propio; el resto de juegos sigue con la simulación.
-  const isAsteroids = game.id === "asteroids";
-  const [run, setRun] = useState<Run>(INITIAL_RUN);
+  // Sin entrada en el registro, el juego sigue con la simulación.
+  const engine: GameDefinition | undefined = GAME_REGISTRY[game.id];
+  const { initialStats, hud } = engine ?? SIMULATED;
+  const [run, setRun] = useState<GameStats>(initialStats);
   const [paused, setPaused] = useState(false);
   const [over, setOver] = useState(false);
   const [save, setSave] = useState<SaveState>(IDLE);
@@ -49,7 +74,7 @@ export function GamePlayer({ game }: { game: Game }) {
 
   // Puntuación simulada: solo corre en el cliente, dentro del efecto.
   useEffect(() => {
-    if (isAsteroids || over || paused) return;
+    if (engine || over || paused) return;
     const t = setInterval(() => {
       setRun((r) => {
         const score = r.score + Math.floor(10 + Math.random() * 90);
@@ -58,11 +83,11 @@ export function GamePlayer({ game }: { game: Game }) {
       });
     }, 220);
     return () => clearInterval(t);
-  }, [isAsteroids, over, paused]);
+  }, [engine, over, paused]);
 
   // Tecla P y pausa automática al perder el foco. Reanudar es siempre manual.
   useEffect(() => {
-    if (!isAsteroids || over) return;
+    if (!engine || over) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       // Con modificadores es un atajo del navegador (Ctrl+P imprime).
       if (e.code !== "KeyP" || e.repeat) return;
@@ -81,10 +106,10 @@ export function GamePlayer({ game }: { game: Game }) {
       window.removeEventListener("blur", pause);
       document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, [isAsteroids, over]);
+  }, [engine, over]);
 
   const restart = () => {
-    setRun(INITIAL_RUN);
+    setRun(initialStats);
     setPaused(false);
     setOver(false);
     setSave(IDLE);
@@ -96,16 +121,16 @@ export function GamePlayer({ game }: { game: Game }) {
   // Cache Components oculta la ruta sin desmontarla y el motor se destruye:
   // el HUD y el modal se reinician para que coincidan con la partida nueva.
   useLayoutEffect(() => {
-    if (!isAsteroids) return;
+    if (!engine) return;
     return () => {
-      setRun(INITIAL_RUN);
+      setRun(engine.initialStats);
       setPaused(false);
       setOver(false);
       setSave(IDLE);
       matchRef.current += 1;
       savingRef.current = false;
     };
-  }, [isAsteroids]);
+  }, [engine]);
 
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
@@ -151,14 +176,12 @@ export function GamePlayer({ game }: { game: Game }) {
             <div className="l">Puntuación</div>
             <div className="v">{run.score.toLocaleString("es-ES")}</div>
           </div>
-          <div className="hud-stat lives">
-            <div className="l">Vidas</div>
-            <div className="v">{"♥ ".repeat(run.lives).trim() || "—"}</div>
-          </div>
-          <div className="hud-stat level">
-            <div className="l">Nivel</div>
-            <div className="v">{String(run.level).padStart(2, "0")}</div>
-          </div>
+          {hud.map(({ key, label, format }) => (
+            <div key={key} className={HUD_FORMATS[format].className}>
+              <div className="l">{label}</div>
+              <div className="v">{HUD_FORMATS[format].format(run[key])}</div>
+            </div>
+          ))}
         </div>
         <div className="hud-actions">
           <button
@@ -188,8 +211,8 @@ export function GamePlayer({ game }: { game: Game }) {
 
       <div className="crt">
         <div className="crt-screen">
-          {isAsteroids ? (
-            <AsteroidsGameCanvas
+          {engine ? (
+            <engine.Canvas
               key={match}
               paused={paused || over}
               onStats={setRun}
@@ -204,20 +227,18 @@ export function GamePlayer({ game }: { game: Game }) {
               <div className="player-ship"></div>
             </div>
           )}
-          {isAsteroids && (
+          {engine && (
             <div className="keyboard-notice" role="note">
               <p className="title pixel neon-yellow">Necesitas un teclado</p>
               <p className="keys">
-                <span>
-                  <kbd>←</kbd>
-                  <kbd>→</kbd> girar
-                </span>
-                <span>
-                  <kbd>↑</kbd> impulsar
-                </span>
-                <span>
-                  <kbd>Espacio</kbd> disparar
-                </span>
+                {engine.controls.map(({ keys, label }) => (
+                  <span key={label}>
+                    {keys.map((k) => (
+                      <kbd key={k}>{k}</kbd>
+                    ))}{" "}
+                    {label}
+                  </span>
+                ))}
               </p>
             </div>
           )}

@@ -15,6 +15,7 @@ Arcade Vault: plataforma para jugar online y competir por puntos. La interfaz es
 ## Flujo de trabajo (Spec Driven Design)
 
 - Los specs viven en `specs/NN-slug.md`. `/spec` los redacta y `/spec-impl` implementa uno aprobado; ambos los invoca el usuario.
+- Para un juego real nuevo (portado de `references/started-games/` o propio) con leaderboard, el spec lo redacta `/game`, que también invoca el usuario.
 - `specs/.spec-config.yml`: `AutoCreateBranch: true` (crea la rama `spec-NN-slug`) y `AutoCommitSteps: false` (no hacer commits automáticos).
 - Los PR van contra `main`.
 - Antes de cambiar una funcionalidad, lee su spec: la sección «Fuera de alcance» explica qué falta a propósito.
