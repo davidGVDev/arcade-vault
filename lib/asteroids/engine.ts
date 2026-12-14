@@ -1,11 +1,11 @@
 // Port de references/started-games/02-asteroids/game.js.
 // El marcador, las vidas, el nivel y el GAME OVER los dibuja la plataforma.
 
-export interface AsteroidsStats {
+export type AsteroidsStats = {
   score: number;
   lives: number;
   level: number;
-}
+};
 
 export interface AsteroidsCallbacks {
   onStats: (stats: AsteroidsStats) => void;

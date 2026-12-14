@@ -742,12 +742,21 @@ a { color: inherit; text-decoration: none; }
   50% { transform: translate(20px, 10px); }
 }
 
-/* asteroids: el canvas (800x600) llena la pantalla 4:3 */
-.asteroids-canvas {
+/* juegos con motor propio: el canvas (800x600) llena la pantalla 4:3 */
+.asteroids-canvas,
+.caida-canvas {
   position: absolute; inset: 0;
   display: block;
   width: 100%; height: 100%;
   object-fit: contain;
+}
+
+/* Caída: las piezas aterrizan abajo, así que la pantalla se limita a la altura
+   de la ventana. 300px es lo que ocupan la navegación, el HUD y el marco CRT;
+   48px, el relleno lateral del marco. */
+.crt:has(.caida-canvas) {
+  width: min(100%, max(360px, calc((100dvh - 300px) * 4 / 3 + 48px)));
+  margin-inline: auto;
 }
 
 /* Aviso de teclado, solo en dispositivos táctiles. Es una franja y no tapa
