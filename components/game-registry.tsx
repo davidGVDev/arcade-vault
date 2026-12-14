@@ -2,6 +2,7 @@
 // reproductor.
 import type { ComponentType } from "react";
 import { AsteroidsGameCanvas } from "@/components/asteroids-game";
+import { CaidaGameCanvas } from "@/components/caida-game";
 
 export type GameStats = { score: number } & Record<string, number>;
 
@@ -32,6 +33,21 @@ export const GAME_REGISTRY: Record<string, GameDefinition> = {
       { keys: ["←", "→"], label: "girar" },
       { keys: ["↑"], label: "impulsar" },
       { keys: ["Espacio"], label: "disparar" },
+    ],
+  },
+  caida: {
+    Canvas: CaidaGameCanvas,
+    initialStats: { score: 0, lives: 1, lines: 0, level: 1 },
+    hud: [
+      { key: "lives", label: "Vidas", format: "hearts" },
+      { key: "lines", label: "Líneas", format: "number" },
+      { key: "level", label: "Nivel", format: "padded" },
+    ],
+    controls: [
+      { keys: ["←", "→"], label: "mover" },
+      { keys: ["↑", "X"], label: "rotar" },
+      { keys: ["↓"], label: "bajar" },
+      { keys: ["Espacio"], label: "soltar" },
     ],
   },
 };
