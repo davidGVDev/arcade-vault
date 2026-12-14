@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Arcade Vault: plataforma para jugar online y competir por puntos. La interfaz está en español. Estado actual:
 
 - Todas las pantallas están implementadas. El catálogo de juegos y las puntuaciones están en Supabase; el resto de datos (landing, `best` y `plays`) son de muestra.
-- Asteroids, Caída y Bloque Buster son los juegos reales.
+- Asteroids, Caída, Bloque Buster y Serpentina son los juegos reales. Serpentina no se porta de ningún prototipo: sus reglas están en `specs/09-juego-serpentina.md`.
 - En `main` el catálogo solo debe tener juegos implementados y funcionales: los demás se borraron a propósito del proyecto remoto (las migraciones aún los insertan en una base nueva). El reproductor conserva la simulación para juegos sin motor.
 - La sesión es mock (`localStorage`). No hay autenticación: las puntuaciones se guardan con un nombre libre.
 - Sin Supabase (caído o sin variables) no se puede abrir ningún juego: las pantallas muestran un mensaje de error.
@@ -66,10 +66,10 @@ Arcade Vault: plataforma para jugar online y competir por puntos. La interfaz es
 - `components/<juego>-game.tsx`: monta el canvas y gestiona el ciclo de vida del motor.
 - `components/game-registry.tsx`: registro de motores por `game.id` (canvas, estadísticas iniciales, HUD y controles). Un juego real nuevo se añade aquí.
 - `components/game-player.tsx`: HUD, pausa y modal de fin de partida. Usa el motor del registro o, si el juego no está, la simulación.
-- Cada canvas necesita su clase en `app/globals.css`. Los de Caída y Bloque Buster limitan además la pantalla CRT a la altura de la ventana. En Bloque Buster el aviso de teclado va arriba para no tapar la paleta.
-- Los recursos de un juego van en `public/games/<juego>/`. Los sprites de Bloque Buster son de Petraheim y deben conservar el crédito (`public/games/bloque-buster/CREDITS.md`).
+- Cada canvas necesita su clase en `app/globals.css`. Los de Caída, Bloque Buster y Serpentina limitan además la pantalla CRT a la altura de la ventana. En Bloque Buster el aviso de teclado va arriba para no tapar la paleta.
+- Los recursos de un juego van en `public/games/<juego>/`. Los sprites de Bloque Buster son de Petraheim y deben conservar el crédito (`public/games/bloque-buster/CREDITS.md`). Las frutas de Serpentina vienen del Snake de Google y no tienen licencia (`public/games/serpentina/CREDITS.md`).
 - Cache Components oculta las rutas sin desmontarlas y ejecuta la limpieza de los efectos: el motor y el estado del reproductor deben reiniciarse juntos.
-- El modal ofrece guardar la puntuación solo si el juego tiene `has_leaderboard` (hoy, Asteroids, Caída y Bloque Buster) y hay más de 0 puntos. El motor no sabe nada de Supabase.
+- El modal ofrece guardar la puntuación solo si el juego tiene `has_leaderboard` (hoy, Asteroids, Caída, Bloque Buster y Serpentina) y hay más de 0 puntos. El motor no sabe nada de Supabase.
 
 ## Referencias (`references/`)
 
@@ -77,6 +77,7 @@ Material de origen para portar, no es parte de la app:
 
 - `templates/`: prototipo visual (React con CDN) del que se portan las pantallas.
 - `started-games/`: juegos en JavaScript puro (Asteroids, Tetris, Arkanoid). Sus `CLAUDE.md` y skills propias se refieren solo a esos prototipos.
+- `source-assets/`: imágenes de partida de juegos sin prototipo (las frutas de Serpentina; los nombres de su `sprites.js` no corresponden a las imágenes, el atlas corregido está en `lib/serpentina/sprites.ts`).
 
 ## Next.js: versión con cambios incompatibles
 
