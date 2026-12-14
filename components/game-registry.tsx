@@ -2,6 +2,7 @@
 // reproductor.
 import type { ComponentType } from "react";
 import { AsteroidsGameCanvas } from "@/components/asteroids-game";
+import { BloqueBusterGameCanvas } from "@/components/bloque-buster-game";
 import { CaidaGameCanvas } from "@/components/caida-game";
 
 export type GameStats = { score: number } & Record<string, number>;
@@ -49,5 +50,14 @@ export const GAME_REGISTRY: Record<string, GameDefinition> = {
       { keys: ["↓"], label: "bajar" },
       { keys: ["Espacio"], label: "soltar" },
     ],
+  },
+  "bloque-buster": {
+    Canvas: BloqueBusterGameCanvas,
+    initialStats: { score: 0, lives: 3, level: 1 },
+    hud: [
+      { key: "lives", label: "Vidas", format: "hearts" },
+      { key: "level", label: "Nivel", format: "padded" },
+    ],
+    controls: [{ keys: ["←", "→"], label: "mover" }],
   },
 };
