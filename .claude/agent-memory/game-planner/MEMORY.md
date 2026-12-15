@@ -1,1 +1,2 @@
 - [Historial de sugerencias](sugerencias.md) — juegos sugeridos, aceptados, descartados e implementados
+- [Catálogo solo con juegos reales](catalogo-solo-juegos-reales.md) — el usuario borró a propósito los juegos simulados; no restaurarlos
