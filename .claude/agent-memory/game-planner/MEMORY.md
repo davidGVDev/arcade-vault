@@ -1,0 +1,1 @@
+- [Historial de sugerencias](sugerencias.md) — juegos sugeridos, aceptados, descartados e implementados
