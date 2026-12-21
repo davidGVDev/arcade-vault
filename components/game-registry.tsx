@@ -4,6 +4,7 @@ import type { ComponentType } from "react";
 import { AsteroidsGameCanvas } from "@/components/asteroids-game";
 import { BloqueBusterGameCanvas } from "@/components/bloque-buster-game";
 import { CaidaGameCanvas } from "@/components/caida-game";
+import { RanariaGameCanvas } from "@/components/ranaria-game";
 import { SerpentinaGameCanvas } from "@/components/serpentina-game";
 import type { SkinId } from "@/lib/skins";
 
@@ -84,5 +85,15 @@ export const GAME_REGISTRY: Record<string, GameDefinition> = {
       { keys: ["←", "↑", "↓", "→"], label: "mover" },
       { keys: ["W", "A", "S", "D"], label: "mover" },
     ],
+  },
+  ranaria: {
+    Canvas: RanariaGameCanvas,
+    hasSkins: false, // pendiente: lib/ranaria/skins.ts
+    initialStats: { score: 0, lives: 3, level: 1 },
+    hud: [
+      { key: "lives", label: "Vidas", format: "hearts" },
+      { key: "level", label: "Nivel", format: "padded" },
+    ],
+    controls: [{ keys: ["←", "↑", "↓", "→"], label: "saltar" }],
   },
 };
