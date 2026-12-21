@@ -117,18 +117,20 @@ export function createRanariaGame(
   // ── Estado ──────────────────────────────────────────────────────────────────
   let level = 1;
   let score = 0;
-  const lives = START_LIVES;
+  let lives = START_LIVES;
   let lanes: Lane[] = buildLanes(level);
   const nests: boolean[] = NEST_COLS.map(() => false);
   const frog: Frog = { x: START_COL * CELL, row: ROW_START, hop: null };
   let pending: Direction | null = null;
   let timeLeft = frogTime(level);
   let clock = 0; // s, para el ciclo de los nenúfares
-  let started = false; // el tiempo de la rana corre desde la primera pulsación
+  let started = false; // el tiempo corre desde la primera pulsación
   let bestRow = ROW_START; // fila más alta que ha pisado la rana actual
   let paused = false;
+  let gameOver = false;
 
   let lastStats: RanariaStats | null = null;
+  let gameOverSent = false;
 
   // Segundos dentro del ciclo de inmersión de un grupo de nenúfares.
   const padTime = ({ phase }: Entity) =>
@@ -181,11 +183,14 @@ export function createRanariaGame(
     pending = null;
     bestRow = ROW_START;
     timeLeft = frogTime(level);
-    started = false;
   }
 
+  // Resta una vida: sale otra rana o, sin vidas, termina la partida.
   function killFrog() {
-    resetFrog();
+    if (gameOver) return;
+    lives--;
+    if (lives > 0) resetFrog();
+    else gameOver = true; // la última escena queda congelada
   }
 
   // Con los 4 nidos llenos: ronda nueva, más rápida y con menos tiempo.
@@ -281,10 +286,13 @@ export function createRanariaGame(
   }
 
   function update(dt: number) {
+    if (gameOver) return;
     clock += dt;
     moveLanes(dt);
     if (started) timeLeft = Math.max(0, timeLeft - dt);
     updateFrog(dt);
+    // Después de la rana: llegar a un nido en el último instante cuenta.
+    if (timeLeft === 0) killFrog();
   }
 
   // ── Draw ────────────────────────────────────────────────────────────────────
@@ -501,7 +509,7 @@ export function createRanariaGame(
     drawBackground();
     drawNests();
     drawLanes();
-    drawPlayer();
+    if (!gameOver) drawPlayer();
     drawHud();
   }
 
@@ -516,6 +524,11 @@ export function createRanariaGame(
       lastStats = { score, lives, level };
       callbacks.onStats(lastStats);
     }
+    // Después de onStats, para que el HUD ya muestre 0 vidas.
+    if (gameOver && !gameOverSent) {
+      gameOverSent = true;
+      callbacks.onGameOver(score);
+    }
   }
 
   function render() {
@@ -525,8 +538,8 @@ export function createRanariaGame(
 
   // ── Input ───────────────────────────────────────────────────────────────────
   function handleKeyDown(e: KeyboardEvent) {
-    // En pausa el teclado vuelve a ser de la página.
-    if (paused) return;
+    // En pausa o tras el final, el teclado vuelve a ser de la página.
+    if (paused || gameOver) return;
     // Con modificadores es un atajo del navegador (Alt+←).
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const direction = KEY_DIRECTIONS[e.code];
