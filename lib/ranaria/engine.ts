@@ -11,6 +11,7 @@ import {
   frogTime,
   HOP_TIME,
   NEST_COLS,
+  NEST_SCORE,
   NEST_WIDTH,
   PAD_DOWN_TIME,
   PAD_UP_TIME,
@@ -21,6 +22,8 @@ import {
   ROW_ZONES,
   START_COL,
   START_LIVES,
+  STEP_SCORE,
+  TIME_SCORE,
   type Direction,
   type Entity,
   type Frog,
@@ -97,6 +100,7 @@ const DELTAS: Record<Direction, { dx: number; dRow: number }> = {
 
 const MAX_DT = 0.05; // s
 const HOP_HEIGHT = 10; // px
+const HIT_INSET = 6; // px de margen del cuerpo de la rana ante un vehículo
 
 // ── Partida ───────────────────────────────────────────────────────────────────
 export function createRanariaGame(
@@ -111,7 +115,7 @@ export function createRanariaGame(
 
   // ── Estado ──────────────────────────────────────────────────────────────────
   const level = 1;
-  const score = 0;
+  let score = 0;
   const lives = START_LIVES;
   const lanes: Lane[] = buildLanes(level);
   const nests: boolean[] = NEST_COLS.map(() => false);
@@ -120,6 +124,7 @@ export function createRanariaGame(
   let timeLeft = frogTime(level);
   let clock = 0; // s, para el ciclo de los nenúfares
   let started = false; // el tiempo de la rana corre desde la primera pulsación
+  let bestRow = ROW_START; // fila más alta que ha pisado la rana actual
   let paused = false;
 
   let lastStats: RanariaStats | null = null;
@@ -141,31 +146,134 @@ export function createRanariaGame(
 
   function startHop(direction: Direction) {
     const { dx, dRow } = DELTAS[direction];
-    const x = frog.x + dx;
     const row = frog.row + dRow;
-    if (x < 0 || x > CANVAS_W - CELL) return;
     if (row < ROW_NESTS || row > ROW_START) return;
+    let x = frog.x + dx;
+    if (dx !== 0 && (x < 0 || x > CANVAS_W - CELL)) return;
+    // Fuera del río la rana vuelve a la columna más cercana.
+    if (ROW_ZONES[row] !== "river") {
+      const col = Math.round(x / CELL);
+      x = Math.min(Math.max(col, 0), COLS - 1) * CELL;
+    }
     frog.hop = { fromX: frog.x, fromRow: frog.row, time: 0 };
     frog.x = x;
     frog.row = row;
   }
 
+  // Posición dibujada: durante el salto, entre el origen y el destino.
+  function frogPosition() {
+    const { hop } = frog;
+    if (!hop) return { x: frog.x, y: frog.row * CELL, t: 1 };
+    const t = Math.min(hop.time / HOP_TIME, 1);
+    return {
+      x: hop.fromX + (frog.x - hop.fromX) * t,
+      y: (hop.fromRow + (frog.row - hop.fromRow) * t) * CELL,
+      t,
+    };
+  }
+
+  // Sale una rana nueva desde la salida.
+  function resetFrog() {
+    frog.x = START_COL * CELL;
+    frog.row = ROW_START;
+    frog.hop = null;
+    pending = null;
+    bestRow = ROW_START;
+    timeLeft = frogTime(level);
+    started = false;
+  }
+
+  function killFrog() {
+    resetFrog();
+  }
+
+  // ── Colisiones y soporte ────────────────────────────────────────────────────
+  function hitByVehicle() {
+    const { hop } = frog;
+    // El salto cuenta en la fila de origen hasta la mitad.
+    const row = hop && hop.time < HOP_TIME / 2 ? hop.fromRow : frog.row;
+    if (ROW_ZONES[row] !== "road") return false;
+    const { x } = frogPosition();
+    const left = x + HIT_INSET;
+    const right = x + CELL - HIT_INSET;
+    return lanes.some(
+      (lane) =>
+        lane.row === row &&
+        lane.entities.some((e) => left < e.x + e.width && right > e.x),
+    );
+  }
+
+  // Carril del río cuyo tronco o nenúfar a flote sostiene el centro de la rana.
+  function getSupport(): Lane | null {
+    const center = frog.x + CELL / 2;
+    const lane = lanes.find((l) => l.row === frog.row);
+    if (!lane) return null;
+    const supported = lane.entities.some(
+      (e) =>
+        center >= e.x &&
+        center <= e.x + e.width &&
+        (lane.kind !== "nenufares" || padTime(e) < PAD_UP_TIME),
+    );
+    return supported ? lane : null;
+  }
+
+  function addAdvanceScore() {
+    if (frog.row >= bestRow) return;
+    score += STEP_SCORE * (bestRow - frog.row);
+    bestRow = frog.row;
+  }
+
+  function checkNest() {
+    const col = frog.x / CELL;
+    const nest = NEST_COLS.findIndex(
+      (first) => col >= first && col < first + NEST_WIDTH,
+    );
+    // Juncos o nido ocupado.
+    if (nest < 0 || nests[nest]) {
+      killFrog();
+      return;
+    }
+    addAdvanceScore();
+    nests[nest] = true;
+    score += NEST_SCORE + TIME_SCORE * Math.floor(timeLeft);
+    resetFrog();
+  }
+
+  // Resuelve la casilla en la que acaba de aterrizar.
+  function land() {
+    if (frog.row === ROW_NESTS) checkNest();
+    else if (ROW_ZONES[frog.row] === "river" && !getSupport()) killFrog();
+    else addAdvanceScore();
+  }
+
   function updateFrog(dt: number) {
+    // El río arrastra a la rana posada; sin apoyo o fuera del canvas, muere.
+    if (!frog.hop && ROW_ZONES[frog.row] === "river") {
+      const lane = getSupport();
+      if (lane) frog.x += lane.speed * lane.dir * dt;
+      const center = frog.x + CELL / 2;
+      if (!lane || center < 0 || center > CANVAS_W) killFrog();
+    }
+
     if (frog.hop) {
       frog.hop.time += dt;
-      if (frog.hop.time >= HOP_TIME) frog.hop = null;
+      if (frog.hop.time >= HOP_TIME) {
+        frog.hop = null;
+        land();
+      }
     }
     if (!frog.hop && pending) {
       startHop(pending);
       pending = null;
     }
+    if (hitByVehicle()) killFrog();
   }
 
   function update(dt: number) {
     clock += dt;
     moveLanes(dt);
-    updateFrog(dt);
     if (started) timeLeft = Math.max(0, timeLeft - dt);
+    updateFrog(dt);
   }
 
   // ── Draw ────────────────────────────────────────────────────────────────────
@@ -350,14 +458,9 @@ export function createRanariaGame(
   }
 
   function drawPlayer() {
-    const { hop } = frog;
-    const t = hop ? Math.min(hop.time / HOP_TIME, 1) : 1;
-    const fromX = hop?.fromX ?? frog.x;
-    const fromRow = hop?.fromRow ?? frog.row;
-    const x = fromX + (frog.x - fromX) * t;
-    const y = (fromRow + (frog.row - fromRow) * t) * CELL;
+    const { x, y, t } = frogPosition();
     const lift = Math.sin(t * Math.PI) * HOP_HEIGHT;
-    drawFrog(x + CELL / 2, y + CELL / 2 - lift, hop !== null);
+    drawFrog(x + CELL / 2, y + CELL / 2 - lift, frog.hop !== null);
   }
 
   function drawHud() {
