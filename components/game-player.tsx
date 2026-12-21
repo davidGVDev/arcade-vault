@@ -15,8 +15,10 @@ import {
   type GameStats,
 } from "@/components/game-registry";
 import { useSession } from "@/components/session-provider";
+import { useGameSkin } from "@/components/use-game-skin";
 import type { Game } from "@/lib/games";
 import { normalizeName, SCORE_LIMITS } from "@/lib/scores";
+import { SKINS } from "@/lib/skins";
 
 // HUD de los juegos simulados.
 const SIMULATED: Pick<GameDefinition, "initialStats" | "hud"> = {
@@ -61,6 +63,9 @@ export function GamePlayer({ game }: { game: Game }) {
   const [paused, setPaused] = useState(false);
   const [over, setOver] = useState(false);
   const [save, setSave] = useState<SaveState>(IDLE);
+  // Skin por juego. Cambiarla no reinicia la partida ni toca la pausa.
+  const [skin, setSkin] = useGameSkin(game.id);
+  const hasSkins = engine?.hasSkins ?? false;
   // Identifica la partida: una respuesta que llega tarde no afecta a la siguiente.
   const matchRef = useRef(0);
   // Bloquea envíos repetidos antes de que React deshabilite el botón.
@@ -209,12 +214,37 @@ export function GamePlayer({ game }: { game: Game }) {
         </div>
       </div>
 
-      <div className="crt">
+      {hasSkins && (
+        <div className="skin-picker" role="group" aria-label="Aspecto del juego">
+          <span className="skin-picker-label">Pantalla</span>
+          <div className="av-chips">
+            {SKINS.map(({ id, label }) => (
+              <button
+                key={id}
+                type="button"
+                className={`chip skin-chip${skin === id ? " active" : ""}`}
+                aria-pressed={skin === id}
+                onClick={(e) => {
+                  // Sin foco, Espacio sigue siendo del juego.
+                  e.currentTarget.blur();
+                  setSkin(id);
+                }}
+              >
+                <span className={`skin-swatch ${id}`} aria-hidden="true" />
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="crt" data-skin={hasSkins ? skin : undefined}>
         <div className="crt-screen">
           {engine ? (
             <engine.Canvas
               key={match}
               paused={paused || over}
+              skin={skin}
               onStats={setRun}
               onGameOver={() => setOver(true)}
             />

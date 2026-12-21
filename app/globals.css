@@ -635,6 +635,56 @@ a { color: inherit; text-decoration: none; }
 .hud-stat.level .v { color: var(--yellow); text-shadow: 0 0 6px rgba(245,255,0,0.5); }
 .hud-actions { display: flex; gap: 10px; }
 
+/* Selector de skin: reutiliza .chip; la muestra resume cada pantalla. */
+.skin-picker {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end;
+  gap: 10px 14px;
+  margin: -6px 0 18px;
+}
+.skin-picker-label {
+  font-family: var(--mono); font-size: 10px; color: var(--ink-faint);
+  letter-spacing: 0.14em; text-transform: uppercase;
+}
+.skin-chip {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 9px 12px;
+}
+.skin-chip:focus-visible { outline: 1px dashed var(--cyan); outline-offset: 3px; }
+.skin-swatch {
+  width: 10px; height: 10px; flex: none;
+  background: #000;
+  border: 1px solid #fff;
+}
+.skin-swatch.neon {
+  background: var(--bg);
+  border-color: var(--cyan);
+  box-shadow: 0 0 6px var(--magenta);
+}
+.skin-swatch.retro {
+  background: repeating-linear-gradient(0deg, #030c05 0 2px, #0c2a14 2px 3px);
+  border-color: #33dd5c;
+}
+
+/* Marco CRT según la skin. Clásico no tiene reglas: conserva el marco original. */
+.crt[data-skin="neon"] {
+  box-shadow:
+    0 0 0 6px #1b1b22,
+    0 0 0 7px #2a2a35,
+    0 30px 80px -20px rgba(255,0,110,0.4);
+}
+.crt[data-skin="neon"] .crt-screen {
+  box-shadow: inset 0 0 60px rgba(0,0,0,0.9), inset 0 0 24px rgba(255,0,110,0.18);
+}
+.crt[data-skin="retro"] {
+  box-shadow:
+    0 0 0 6px #1b1b22,
+    0 0 0 7px #2a2a35,
+    0 30px 80px -20px rgba(51,221,92,0.2);
+}
+.crt[data-skin="retro"] .crt-screen {
+  box-shadow: inset 0 0 60px rgba(0,0,0,0.9), inset 0 0 20px rgba(51,221,92,0.14);
+}
+
 .crt {
   position: relative;
   border-radius: 28px;
