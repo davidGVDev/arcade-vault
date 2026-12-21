@@ -15,7 +15,12 @@ export function create<Juego>Game(
     onStats: (stats: <Juego>Stats) => void;
     onGameOver: (finalScore: number) => void;
   },
-): { setPaused: (paused: boolean) => void; destroy: () => void };
+  skin: SkinId, // de "@/lib/skins"
+): {
+  setPaused: (paused: boolean) => void;
+  setSkin: (skin: SkinId) => void;
+  destroy: () => void;
+};
 ```
 
 - TypeScript sin React y sin dependencias nuevas.
@@ -29,15 +34,29 @@ export function create<Juego>Game(
 - El canvas no dibuja puntuación, vidas, nivel ni GAME OVER: los muestra la plataforma. Sí puede dibujar información propia de la partida (p. ej. el temporizador de un power-up o la siguiente pieza).
 - No sabe nada de Supabase.
 - No expone `restart`: reiniciar es crear una partida nueva.
+- Sin colores sueltos: todo sale de la paleta de la skin (ver «Skins»).
+- `setSkin` cambia la paleta sin reiniciar la partida ni tocar la pausa; en pausa repinta el último fotograma con la paleta nueva.
+
+## Skins: `lib/<id>/skins.ts`
+
+Modelo: `lib/asteroids/skins.ts`. Todo juego nace con las 3 skins de `lib/skins.ts`.
+
+```ts
+export const <JUEGO>_SKINS: Record<SkinId, <Juego>Palette>;
+```
+
+- `Record<SkinId, …>` hace que `tsc` falle si falta una skin.
+- **Clásico** son los colores del juego tal cual (el aspecto por defecto). **Neón**: fondo casi negro, colores de los tokens (`--cyan`, `--magenta`, `--yellow`, `--green`) y `shadowBlur` moderado. **Retro**: paleta reducida tipo fósforo / 8 bits, sin glow, bordes duros y rejilla o scanlines tenues; los sprites se tratan con `ctx.filter` e `imageSmoothingEnabled = false`, sin imágenes nuevas.
+- Contraste medido con `contrastRatio` de `lib/skins.ts`: fondo con luminancia ≤ 0,05; elementos jugables ≥ 3:1 y texto del canvas ≥ 4,5:1 contra el fondo; rejilla y decoración ≤ 1,6:1; piezas distinguibles entre sí.
 
 ## Componente: `components/<id>-game.tsx`
 
 Modelo: `components/asteroids-game.tsx`.
 
 - Componente de cliente que monta el canvas con la resolución lógica.
-- `useEffectEvent` para los callbacks.
-- Un efecto con `[]` que crea la partida y llama a `destroy` al limpiar.
-- Un segundo efecto, declarado después, que propaga `paused`.
+- `useEffectEvent` para los callbacks y para leer la skin inicial.
+- Un efecto con `[]` que crea la partida (con la skin actual) y llama a `destroy` al limpiar.
+- Dos efectos más, declarados después, que propagan `paused` y `skin`.
 
 ## Registro de motores: `components/game-registry.tsx`
 
@@ -48,12 +67,15 @@ type GameStats = { score: number } & Record<string, number>;
 
 interface GameCanvasProps {
   paused: boolean;
+  skin: SkinId;
   onStats: (stats: GameStats) => void;
   onGameOver: (finalScore: number) => void;
 }
 
 interface GameDefinition {
   Canvas: ComponentType<GameCanvasProps>;
+  /** Un juego nuevo nace con `true` (3 skins y `setSkin`) */
+  hasSkins: boolean;
   initialStats: GameStats;
   /** Estadísticas del HUD además de la puntuación */
   hud: { key: string; label: string; format: "number" | "hearts" | "padded" }[];
@@ -70,6 +92,7 @@ export const GAME_REGISTRY: Record<string, GameDefinition>;
 - «JUGAR DE NUEVO» remonta el canvas cambiando la `key`.
 - Con Cache Components las rutas se ocultan sin desmontarse: un `useLayoutEffect` reinicia HUD, pausa, modal y guardado al limpiar.
 - Los botones pierden el foco al usarse, para que `Espacio` no los reactive.
+- Si `hasSkins`, chips CLÁSICO / NEÓN / RETRO (clase `.chip`) entre el HUD y la pantalla, guardados por juego en `av_skin_<id>`. Cambiar de skin no reinicia la partida, no quita la pausa y no usa teclas.
 
 Los juegos sin entrada en el registro siguen con la simulación.
 

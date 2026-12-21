@@ -62,10 +62,12 @@ Arcade Vault: plataforma para jugar online y competir por puntos. La interfaz es
 
 ### Juegos
 
-- `lib/<juego>/engine.ts`: motor en TypeScript sobre canvas, sin React. Expone `setPaused` y `destroy`, y notifica con `onStats` y `onGameOver`.
+- `lib/<juego>/engine.ts`: motor en TypeScript sobre canvas, sin React. Expone `setPaused`, `setSkin` y `destroy`, y notifica con `onStats` y `onGameOver`.
 - `components/<juego>-game.tsx`: monta el canvas y gestiona el ciclo de vida del motor.
-- `components/game-registry.tsx`: registro de motores por `game.id` (canvas, estadísticas iniciales, HUD y controles). Un juego real nuevo se añade aquí.
-- `components/game-player.tsx`: HUD, pausa y modal de fin de partida. Usa el motor del registro o, si el juego no está, la simulación.
+- `components/game-registry.tsx`: registro de motores por `game.id` (canvas, estadísticas iniciales, HUD, controles y `hasSkins`). Un juego real nuevo se añade aquí.
+- `components/game-player.tsx`: HUD, pausa, selector de skin y modal de fin de partida. Usa el motor del registro o, si el juego no está, la simulación.
+- Skins: todo juego real tiene al menos **clásico** (por defecto, los colores originales), **neón** y **retro**. `lib/skins.ts` define `SkinId`, `SKINS`, `DEFAULT_SKIN` y las utilidades de contraste WCAG; cada juego tiene `lib/<juego>/skins.ts` con `Record<SkinId, <Juego>Palette>` (si falta una skin, `tsc` falla) y el motor no tiene colores sueltos. El motor recibe la skin al crearse y `setSkin` la cambia sin reiniciar la partida. La elección se guarda por juego en `localStorage` (`av_skin_<gameId>`, hook `components/use-game-skin.ts`). Hoy solo Asteroids tiene skins; Caída, Bloque Buster y Serpentina tienen `hasSkins: false` y no muestran el selector.
+- Criterios de las skins (medidos con `contrastRatio`): fondo con luminancia ≤ 0,05; elementos jugables ≥ 3:1 y texto del canvas ≥ 4,5:1 contra el fondo; rejilla y decoración ≤ 1,6:1. Los juegos con sprites no llevan imágenes nuevas: la skin aplica filtros de canvas.
 - Cada canvas necesita su clase en `app/globals.css`. Los de Caída, Bloque Buster y Serpentina limitan además la pantalla CRT a la altura de la ventana. En Bloque Buster el aviso de teclado va arriba para no tapar la paleta.
 - Los recursos de un juego van en `public/games/<juego>/`. Los sprites de Bloque Buster son de Petraheim y deben conservar el crédito (`public/games/bloque-buster/CREDITS.md`). Las frutas de Serpentina vienen del Snake de Google y no tienen licencia (`public/games/serpentina/CREDITS.md`).
 - Cache Components oculta las rutas sin desmontarlas y ejecuta la limpieza de los efectos: el motor y el estado del reproductor deben reiniciarse juntos.
