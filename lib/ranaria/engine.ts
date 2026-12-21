@@ -19,6 +19,7 @@ import {
   ROW_HUD,
   ROW_NESTS,
   ROW_START,
+  ROUND_SCORE,
   ROW_ZONES,
   START_COL,
   START_LIVES,
@@ -114,10 +115,10 @@ export function createRanariaGame(
   const ctx: CanvasRenderingContext2D = context;
 
   // ── Estado ──────────────────────────────────────────────────────────────────
-  const level = 1;
+  let level = 1;
   let score = 0;
   const lives = START_LIVES;
-  const lanes: Lane[] = buildLanes(level);
+  let lanes: Lane[] = buildLanes(level);
   const nests: boolean[] = NEST_COLS.map(() => false);
   const frog: Frog = { x: START_COL * CELL, row: ROW_START, hop: null };
   let pending: Direction | null = null;
@@ -187,6 +188,15 @@ export function createRanariaGame(
     resetFrog();
   }
 
+  // Con los 4 nidos llenos: ronda nueva, más rápida y con menos tiempo.
+  function completeRound() {
+    score += ROUND_SCORE;
+    level++;
+    nests.fill(false);
+    lanes = buildLanes(level);
+    resetFrog(); // con el nivel ya subido, para el tiempo nuevo
+  }
+
   // ── Colisiones y soporte ────────────────────────────────────────────────────
   function hitByVehicle() {
     const { hop } = frog;
@@ -236,7 +246,8 @@ export function createRanariaGame(
     addAdvanceScore();
     nests[nest] = true;
     score += NEST_SCORE + TIME_SCORE * Math.floor(timeLeft);
-    resetFrog();
+    if (nests.every(Boolean)) completeRound();
+    else resetFrog();
   }
 
   // Resuelve la casilla en la que acaba de aterrizar.
