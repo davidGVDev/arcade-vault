@@ -1,0 +1,453 @@
+// Motor de Ranaria (specs/game-jam/ranaria/01-frogger-core.md).
+// La pausa y el GAME OVER los dibuja la plataforma.
+
+import {
+  BELT,
+  buildLanes,
+  CANVAS_H,
+  CANVAS_W,
+  CELL,
+  COLS,
+  frogTime,
+  HOP_TIME,
+  NEST_COLS,
+  NEST_WIDTH,
+  PAD_DOWN_TIME,
+  PAD_UP_TIME,
+  PAD_WARN_TIME,
+  ROW_HUD,
+  ROW_NESTS,
+  ROW_START,
+  ROW_ZONES,
+  START_COL,
+  START_LIVES,
+  type Direction,
+  type Entity,
+  type Frog,
+  type Lane,
+  type VehicleKind,
+} from "./lanes";
+
+export type RanariaStats = {
+  score: number;
+  lives: number;
+  level: number;
+};
+
+export interface RanariaCallbacks {
+  onStats: (stats: RanariaStats) => void;
+  onGameOver: (finalScore: number) => void;
+}
+
+export interface RanariaGame {
+  setPaused: (paused: boolean) => void;
+  destroy: () => void;
+}
+
+// ── Colores ───────────────────────────────────────────────────────────────────
+const PALETTE = {
+  hud: "#0a0a0f",
+  road: "#08080c",
+  roadLine: "rgba(230, 233, 255, 0.18)",
+  river: "#06143a",
+  safe: "#0f2a1c",
+  safeDetail: "#17402a",
+  reeds: "#1d4a22",
+  nest: "#0c3b2e",
+  nestBorder: "#ffd23f",
+  frog: "#39ff88",
+  frogDark: "#14a356",
+  eye: "#ffffff",
+  pupil: "#0a0a0f",
+  log: "#9a5b2a",
+  logLine: "#6d3d19",
+  pad: "#2fbf71",
+  padLine: "#1b7a47",
+  padSunk: "rgba(47, 191, 113, 0.28)",
+  wheel: "#c9cde6",
+  glass: "#0a1a33",
+  text: "#e6e9ff",
+  timeOk: "#39ff88",
+  timeWarn: "#ffd23f",
+  timeLow: "#ff3b5c",
+};
+
+const VEHICLE_COLORS: Record<VehicleKind, string> = {
+  coche: "#ff3b5c",
+  deportivo: "#ffd23f",
+  moto: "#ff4fd8",
+  furgoneta: "#3fd0ff",
+  camion: "#8c93b8",
+};
+
+// Por event.code, para no depender de la distribución del teclado.
+const KEY_DIRECTIONS: Record<string, Direction | undefined> = {
+  ArrowUp: "up",
+  ArrowDown: "down",
+  ArrowLeft: "left",
+  ArrowRight: "right",
+};
+
+const DELTAS: Record<Direction, { dx: number; dRow: number }> = {
+  up: { dx: 0, dRow: -1 },
+  down: { dx: 0, dRow: 1 },
+  left: { dx: -CELL, dRow: 0 },
+  right: { dx: CELL, dRow: 0 },
+};
+
+const MAX_DT = 0.05; // s
+const HOP_HEIGHT = 10; // px
+
+// ── Partida ───────────────────────────────────────────────────────────────────
+export function createRanariaGame(
+  canvas: HTMLCanvasElement,
+  callbacks: RanariaCallbacks,
+): RanariaGame {
+  canvas.width = CANVAS_W;
+  canvas.height = CANVAS_H;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("No se pudo obtener el contexto 2D del canvas");
+  const ctx: CanvasRenderingContext2D = context;
+
+  // ── Estado ──────────────────────────────────────────────────────────────────
+  const level = 1;
+  const score = 0;
+  const lives = START_LIVES;
+  const lanes: Lane[] = buildLanes(level);
+  const nests: boolean[] = NEST_COLS.map(() => false);
+  const frog: Frog = { x: START_COL * CELL, row: ROW_START, hop: null };
+  let pending: Direction | null = null;
+  let timeLeft = frogTime(level);
+  let clock = 0; // s, para el ciclo de los nenúfares
+  let started = false; // el tiempo de la rana corre desde la primera pulsación
+  let paused = false;
+
+  let lastStats: RanariaStats | null = null;
+
+  // Segundos dentro del ciclo de inmersión de un grupo de nenúfares.
+  const padTime = ({ phase }: Entity) =>
+    (clock + phase) % (PAD_UP_TIME + PAD_DOWN_TIME);
+
+  // ── Update ──────────────────────────────────────────────────────────────────
+  function moveLanes(dt: number) {
+    for (const { speed, dir, entities } of lanes) {
+      for (const entity of entities) {
+        entity.x += speed * dir * dt;
+        if (entity.x >= CANVAS_W) entity.x -= BELT;
+        else if (entity.x < CANVAS_W - BELT) entity.x += BELT;
+      }
+    }
+  }
+
+  function startHop(direction: Direction) {
+    const { dx, dRow } = DELTAS[direction];
+    const x = frog.x + dx;
+    const row = frog.row + dRow;
+    if (x < 0 || x > CANVAS_W - CELL) return;
+    if (row < ROW_NESTS || row > ROW_START) return;
+    frog.hop = { fromX: frog.x, fromRow: frog.row, time: 0 };
+    frog.x = x;
+    frog.row = row;
+  }
+
+  function updateFrog(dt: number) {
+    if (frog.hop) {
+      frog.hop.time += dt;
+      if (frog.hop.time >= HOP_TIME) frog.hop = null;
+    }
+    if (!frog.hop && pending) {
+      startHop(pending);
+      pending = null;
+    }
+  }
+
+  function update(dt: number) {
+    clock += dt;
+    moveLanes(dt);
+    updateFrog(dt);
+    if (started) timeLeft = Math.max(0, timeLeft - dt);
+  }
+
+  // ── Draw ────────────────────────────────────────────────────────────────────
+  function fillRound(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    radius: number,
+    color: string,
+  ) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, radius);
+    ctx.fill();
+  }
+
+  function fillCircle(x: number, y: number, radius: number, color: string) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawBackground() {
+    ROW_ZONES.forEach((zone, row) => {
+      const y = row * CELL;
+      ctx.fillStyle = {
+        hud: PALETTE.hud,
+        nests: PALETTE.river,
+        river: PALETTE.river,
+        road: PALETTE.road,
+        safe: PALETTE.safe,
+      }[zone];
+      ctx.fillRect(0, y, CANVAS_W, CELL);
+
+      if (zone === "safe") {
+        for (let col = 0; col < COLS; col++) {
+          const x = col * CELL;
+          fillCircle(x + 10, y + 12, 3, PALETTE.safeDetail);
+          fillCircle(x + 28, y + 28, 4, PALETTE.safeDetail);
+        }
+      }
+      // Línea discontinua entre dos carriles de carretera.
+      if (zone === "road" && ROW_ZONES[row - 1] === "road") {
+        ctx.fillStyle = PALETTE.roadLine;
+        for (let x = 8; x < CANVAS_W; x += CELL) ctx.fillRect(x, y - 1, 20, 2);
+      }
+    });
+  }
+
+  function drawNests() {
+    const y = ROW_NESTS * CELL;
+    // Juncos en todas las columnas; los nidos los tapan.
+    ctx.fillStyle = PALETTE.reeds;
+    for (let x = 0; x < CANVAS_W; x += 8) {
+      const height = 26 + ((x / 8) % 3) * 6;
+      ctx.fillRect(x + 2, y + CELL - height, 4, height);
+    }
+    NEST_COLS.forEach((col, i) => {
+      const x = col * CELL;
+      const width = NEST_WIDTH * CELL;
+      fillRound(x + 2, y + 2, width - 4, CELL - 4, 10, PALETTE.nest);
+      ctx.strokeStyle = PALETTE.nestBorder;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      if (nests[i]) drawFrog(x + width / 2, y + CELL / 2, false);
+    });
+  }
+
+  function drawLog(x: number, y: number, width: number) {
+    fillRound(x, y + 6, width, CELL - 12, 12, PALETTE.log);
+    ctx.fillStyle = PALETTE.logLine;
+    for (let lx = x + 18; lx < x + width - 24; lx += 34) {
+      ctx.fillRect(lx, y + 14, 20, 2);
+      ctx.fillRect(lx + 8, y + 25, 18, 2);
+    }
+    fillCircle(x + width - 10, y + CELL / 2, 7, PALETTE.logLine);
+  }
+
+  function drawPads(entity: Entity, y: number) {
+    const time = padTime(entity);
+    const sunk = time >= PAD_UP_TIME;
+    // Parpadeo antes de hundirse: 4 cambios por segundo de aviso.
+    const warning = !sunk && time >= PAD_UP_TIME - PAD_WARN_TIME;
+    if (warning && Math.floor(time * 8) % 2 === 0) ctx.globalAlpha = 0.4;
+
+    for (let x = entity.x; x < entity.x + entity.width; x += CELL) {
+      const cx = x + CELL / 2;
+      const cy = y + CELL / 2;
+      if (sunk) {
+        ctx.strokeStyle = PALETTE.padSunk;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 14, 0, Math.PI * 2);
+        ctx.stroke();
+        continue;
+      }
+      fillCircle(cx, cy, 17, PALETTE.pad);
+      // Muesca y nervios de la hoja.
+      ctx.strokeStyle = PALETTE.padLine;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (const angle of [-0.9, 0.9, 2.4, -2.4]) {
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + Math.cos(angle) * 15, cy + Math.sin(angle) * 15);
+      }
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawVehicle(
+    kind: VehicleKind,
+    x: number,
+    y: number,
+    width: number,
+    dir: 1 | -1,
+  ) {
+    const color = VEHICLE_COLORS[kind];
+    const inset = kind === "moto" ? 13 : kind === "deportivo" ? 10 : 7;
+    for (const wx of [x + 10, x + width - 10]) {
+      fillCircle(wx, y + inset, 5, PALETTE.wheel);
+      fillCircle(wx, y + CELL - inset, 5, PALETTE.wheel);
+    }
+
+    if (kind === "camion") {
+      // Caja y cabina separadas; la cabina va delante.
+      const cab = 34;
+      const boxX = dir === 1 ? x + 2 : x + cab + 4;
+      const cabX = dir === 1 ? x + width - cab - 2 : x + 2;
+      fillRound(boxX, y + 6, width - cab - 6, CELL - 12, 3, color);
+      fillRound(cabX, y + 8, cab, CELL - 16, 7, VEHICLE_COLORS.coche);
+    } else {
+      fillRound(x + 2, y + inset, width - 4, CELL - inset * 2, 8, color);
+    }
+
+    // Parabrisas en el morro.
+    const glassX = dir === 1 ? x + width - 14 : x + 6;
+    fillRound(glassX, y + 13, 8, CELL - 26, 2, PALETTE.glass);
+  }
+
+  function drawLanes() {
+    for (const { row, kind, dir, entities } of lanes) {
+      const y = row * CELL;
+      for (const entity of entities) {
+        if (kind === "tronco") drawLog(entity.x, y, entity.width);
+        else if (kind === "nenufares") drawPads(entity, y);
+        else drawVehicle(kind, entity.x, y, entity.width, dir);
+      }
+    }
+  }
+
+  // Centrada en (cx, cy). Al saltar estira las patas.
+  function drawFrog(cx: number, cy: number, hopping: boolean, scale = 1) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(scale, scale);
+
+    ctx.strokeStyle = PALETTE.frogDark;
+    ctx.lineWidth = 5;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    const reach = hopping ? 19 : 14;
+    for (const sx of [-1, 1]) {
+      for (const sy of [-1, 1]) {
+        ctx.moveTo(sx * 8, sy * 4);
+        ctx.lineTo(sx * reach, sy * (hopping ? 17 : 11));
+      }
+    }
+    ctx.stroke();
+
+    ctx.fillStyle = PALETTE.frog;
+    ctx.beginPath();
+    ctx.ellipse(0, 1, 14, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    for (const sx of [-1, 1]) {
+      fillCircle(sx * 7, -9, 5, PALETTE.eye);
+      fillCircle(sx * 7, -10, 2.5, PALETTE.pupil);
+    }
+    ctx.restore();
+  }
+
+  function drawPlayer() {
+    const { hop } = frog;
+    const t = hop ? Math.min(hop.time / HOP_TIME, 1) : 1;
+    const fromX = hop?.fromX ?? frog.x;
+    const fromRow = hop?.fromRow ?? frog.row;
+    const x = fromX + (frog.x - fromX) * t;
+    const y = (fromRow + (frog.row - fromRow) * t) * CELL;
+    const lift = Math.sin(t * Math.PI) * HOP_HEIGHT;
+    drawFrog(x + CELL / 2, y + CELL / 2 - lift, hop !== null);
+  }
+
+  function drawHud() {
+    const y = ROW_HUD * CELL;
+    ctx.font = "bold 16px monospace";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = PALETTE.text;
+    ctx.textAlign = "left";
+    ctx.fillText(`PUNTOS ${score}`, 10, y + 17);
+    ctx.textAlign = "center";
+    ctx.fillText(`NIVEL ${level}`, CANVAS_W / 2, y + 17);
+    for (let i = 0; i < lives; i++) {
+      drawFrog(CANVAS_W - 22 - i * 30, y + 17, false, 0.65);
+    }
+
+    const ratio = timeLeft / frogTime(level);
+    ctx.fillStyle =
+      ratio > 0.5
+        ? PALETTE.timeOk
+        : ratio > 0.25
+          ? PALETTE.timeWarn
+          : PALETTE.timeLow;
+    ctx.fillRect(0, y + CELL - 7, CANVAS_W * ratio, 5);
+  }
+
+  function draw() {
+    drawBackground();
+    drawNests();
+    drawLanes();
+    drawPlayer();
+    drawHud();
+  }
+
+  // ── Avisos a la plataforma ──────────────────────────────────────────────────
+  function notify() {
+    if (
+      !lastStats ||
+      lastStats.score !== score ||
+      lastStats.lives !== lives ||
+      lastStats.level !== level
+    ) {
+      lastStats = { score, lives, level };
+      callbacks.onStats(lastStats);
+    }
+  }
+
+  function render() {
+    draw();
+    notify();
+  }
+
+  // ── Input ───────────────────────────────────────────────────────────────────
+  function handleKeyDown(e: KeyboardEvent) {
+    // En pausa el teclado vuelve a ser de la página.
+    if (paused) return;
+    // Con modificadores es un atajo del navegador (Alt+←).
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const direction = KEY_DIRECTIONS[e.code];
+    if (!direction) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    started = true;
+    pending = direction; // durante un salto solo se guarda la última
+  }
+
+  // ── Loop principal ──────────────────────────────────────────────────────────
+  let lastTime: number | null = null;
+  let frame = 0;
+
+  function loop(ts: number) {
+    frame = requestAnimationFrame(loop);
+    const dt =
+      lastTime === null ? 0 : Math.min((ts - lastTime) / 1000, MAX_DT);
+    lastTime = ts;
+    // En pausa se sigue dibujando, sin avanzar la partida.
+    if (!paused) update(dt);
+    render();
+  }
+
+  window.addEventListener("keydown", handleKeyDown);
+  render();
+  frame = requestAnimationFrame(loop);
+
+  return {
+    setPaused(value: boolean) {
+      paused = value;
+    },
+    destroy() {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("keydown", handleKeyDown);
+    },
+  };
+}

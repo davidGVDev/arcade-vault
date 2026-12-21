@@ -89,3 +89,55 @@ export interface Frog {
   /** Salto en curso; null si está posada. */
   hop: { fromX: number; fromRow: number; time: number } | null;
 }
+
+// ── Construcción de carriles ──────────────────────────────────────────────────
+interface LaneSpec {
+  row: number;
+  kind: EntityKind;
+  dir: 1 | -1;
+  cells: number; // longitud de cada objeto
+  count: number;
+  speed: number; // px/s en el nivel 1
+}
+
+const LANE_TABLE: readonly LaneSpec[] = [
+  { row: 2, kind: "tronco", dir: -1, cells: 4, count: 3, speed: 70 },
+  { row: 3, kind: "moto", dir: -1, cells: 1, count: 3, speed: 150 },
+  { row: 4, kind: "furgoneta", dir: 1, cells: 2, count: 2, speed: 130 },
+  { row: 6, kind: "tronco", dir: 1, cells: 4, count: 3, speed: 100 },
+  { row: 7, kind: "nenufares", dir: -1, cells: 3, count: 3, speed: 80 },
+  { row: 8, kind: "tronco", dir: 1, cells: 3, count: 3, speed: 60 },
+  { row: 10, kind: "deportivo", dir: -1, cells: 1, count: 2, speed: 180 },
+  { row: 11, kind: "camion", dir: 1, cells: 3, count: 2, speed: 100 },
+  { row: 12, kind: "coche", dir: -1, cells: 1, count: 3, speed: 90 },
+];
+
+/** Multiplicador de velocidad: +15 % por nivel, con tope. */
+export function speedFactor(level: number): number {
+  return 1 + SPEED_STEP * (Math.min(level, MAX_SPEED_LEVEL) - 1);
+}
+
+/** Segundos que tiene cada rana en un nivel. */
+export function frogTime(level: number): number {
+  return Math.max(MIN_TIME, BASE_TIME - (level - 1));
+}
+
+/** Carriles de un nivel, con los objetos repartidos a distancias iguales. */
+export function buildLanes(level: number): Lane[] {
+  const factor = speedFactor(level);
+  const cycle = PAD_UP_TIME + PAD_DOWN_TIME;
+  const hidden = BELT - CANVAS_W;
+
+  return LANE_TABLE.map(({ row, kind, dir, cells, count, speed }) => ({
+    row,
+    kind,
+    dir,
+    speed: speed * factor,
+    entities: Array.from({ length: count }, (_, i) => ({
+      // El desfase por fila evita que los carriles salgan alineados.
+      x: ((row * 37 + (i * BELT) / count) % BELT) - hidden,
+      width: cells * CELL,
+      phase: (i * cycle) / count,
+    })),
+  }));
+}
