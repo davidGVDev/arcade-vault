@@ -796,6 +796,7 @@ a { color: inherit; text-decoration: none; }
 .asteroids-canvas,
 .bloque-buster-canvas,
 .caida-canvas,
+.ranaria-canvas,
 .serpentina-canvas {
   position: absolute; inset: 0;
   display: block;
@@ -811,6 +812,14 @@ a { color: inherit; text-decoration: none; }
 .crt:has(.caida-canvas),
 .crt:has(.serpentina-canvas) {
   width: min(100%, max(360px, calc((100dvh - 300px) * 4 / 3 + 48px)));
+  margin-inline: auto;
+}
+
+/* Ranaria: la pantalla toma la proporción del tablero (640x560) y se ve entera,
+   de la salida a los nidos. */
+.crt-screen:has(.ranaria-canvas) { aspect-ratio: 8 / 7; }
+.crt:has(.ranaria-canvas) {
+  width: min(100%, max(360px, calc((100dvh - 300px) * 8 / 7 + 48px)));
   margin-inline: auto;
 }
 
@@ -847,8 +856,10 @@ a { color: inherit; text-decoration: none; }
 @media (hover: none) and (pointer: coarse) {
   .keyboard-notice { display: flex; }
 }
-/* Bloque Buster: la paleta está abajo, así que la franja va arriba. */
-.crt-screen:has(.bloque-buster-canvas) .keyboard-notice {
+/* Bloque Buster y Ranaria: la paleta y la salida están abajo, así que la franja
+   va arriba. */
+.crt-screen:has(.bloque-buster-canvas) .keyboard-notice,
+.crt-screen:has(.ranaria-canvas) .keyboard-notice {
   inset: 0 0 auto 0;
   border-top: 0;
   border-bottom: 2px solid var(--yellow);
