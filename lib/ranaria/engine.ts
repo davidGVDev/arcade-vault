@@ -1,6 +1,8 @@
 // Motor de Ranaria (specs/game-jam/ranaria/01-frogger-core.md).
 // La pausa y el GAME OVER los dibuja la plataforma.
+// Los colores salen de la paleta de la skin (lib/ranaria/skins.ts).
 
+import type { SkinId } from "@/lib/skins";
 import {
   BELT,
   buildLanes,
@@ -31,6 +33,7 @@ import {
   type Lane,
   type VehicleKind,
 } from "./lanes";
+import { RANARIA_SKINS } from "./skins";
 
 export type RanariaStats = {
   score: number;
@@ -45,44 +48,10 @@ export interface RanariaCallbacks {
 
 export interface RanariaGame {
   setPaused: (paused: boolean) => void;
+  /** Cambia la paleta sin reiniciar la partida */
+  setSkin: (skin: SkinId) => void;
   destroy: () => void;
 }
-
-// ── Colores ───────────────────────────────────────────────────────────────────
-const PALETTE = {
-  hud: "#0a0a0f",
-  road: "#08080c",
-  roadLine: "rgba(230, 233, 255, 0.18)",
-  river: "#06143a",
-  safe: "#0f2a1c",
-  safeDetail: "#17402a",
-  reeds: "#1d4a22",
-  nest: "#0c3b2e",
-  nestBorder: "#ffd23f",
-  frog: "#39ff88",
-  frogDark: "#14a356",
-  eye: "#ffffff",
-  pupil: "#0a0a0f",
-  log: "#9a5b2a",
-  logLine: "#6d3d19",
-  pad: "#2fbf71",
-  padLine: "#1b7a47",
-  padSunk: "rgba(47, 191, 113, 0.28)",
-  wheel: "#c9cde6",
-  glass: "#0a1a33",
-  text: "#e6e9ff",
-  timeOk: "#39ff88",
-  timeWarn: "#ffd23f",
-  timeLow: "#ff3b5c",
-};
-
-const VEHICLE_COLORS: Record<VehicleKind, string> = {
-  coche: "#ff3b5c",
-  deportivo: "#ffd23f",
-  moto: "#ff4fd8",
-  furgoneta: "#3fd0ff",
-  camion: "#8c93b8",
-};
 
 // Por event.code, para no depender de la distribución del teclado.
 const KEY_DIRECTIONS: Record<string, Direction | undefined> = {
@@ -107,12 +76,15 @@ const HIT_INSET = 6; // px de margen del cuerpo de la rana ante un vehículo
 export function createRanariaGame(
   canvas: HTMLCanvasElement,
   callbacks: RanariaCallbacks,
+  skin: SkinId,
 ): RanariaGame {
   canvas.width = CANVAS_W;
   canvas.height = CANVAS_H;
   const context = canvas.getContext("2d");
   if (!context) throw new Error("No se pudo obtener el contexto 2D del canvas");
   const ctx: CanvasRenderingContext2D = context;
+
+  let palette = RANARIA_SKINS[skin];
 
   // ── Estado ──────────────────────────────────────────────────────────────────
   let level = 1;
@@ -296,6 +268,23 @@ export function createRanariaGame(
   }
 
   // ── Draw ────────────────────────────────────────────────────────────────────
+  // Resplandor de la skin para la próxima forma; `null` lo quita.
+  function setGlow(color: string | null) {
+    const on = color !== null && palette.glow > 0;
+    ctx.shadowBlur = on ? palette.glow : 0;
+    ctx.shadowColor = on ? color : "transparent";
+  }
+
+  // Traza un círculo o, en las skins de bloques, un cuadrado.
+  function traceCircle(x: number, y: number, radius: number) {
+    ctx.beginPath();
+    if (palette.shape === "square") {
+      ctx.rect(x - radius, y - radius, radius * 2, radius * 2);
+    } else {
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+    }
+  }
+
   function fillRound(
     x: number,
     y: number,
@@ -306,14 +295,13 @@ export function createRanariaGame(
   ) {
     ctx.fillStyle = color;
     ctx.beginPath();
-    ctx.roundRect(x, y, w, h, radius);
+    ctx.roundRect(x, y, w, h, palette.shape === "square" ? 0 : radius);
     ctx.fill();
   }
 
   function fillCircle(x: number, y: number, radius: number, color: string) {
     ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    traceCircle(x, y, radius);
     ctx.fill();
   }
 
@@ -321,33 +309,53 @@ export function createRanariaGame(
     ROW_ZONES.forEach((zone, row) => {
       const y = row * CELL;
       ctx.fillStyle = {
-        hud: PALETTE.hud,
-        nests: PALETTE.river,
-        river: PALETTE.river,
-        road: PALETTE.road,
-        safe: PALETTE.safe,
+        hud: palette.hud,
+        nests: palette.river,
+        river: palette.river,
+        road: palette.road,
+        safe: palette.safe,
       }[zone];
       ctx.fillRect(0, y, CANVAS_W, CELL);
 
       if (zone === "safe") {
         for (let col = 0; col < COLS; col++) {
           const x = col * CELL;
-          fillCircle(x + 10, y + 12, 3, PALETTE.safeDetail);
-          fillCircle(x + 28, y + 28, 4, PALETTE.safeDetail);
+          fillCircle(x + 10, y + 12, 3, palette.safeDetail);
+          fillCircle(x + 28, y + 28, 4, palette.safeDetail);
         }
       }
       // Línea discontinua entre dos carriles de carretera.
       if (zone === "road" && ROW_ZONES[row - 1] === "road") {
-        ctx.fillStyle = PALETTE.roadLine;
+        ctx.fillStyle = palette.roadLine;
         for (let x = 8; x < CANVAS_W; x += CELL) ctx.fillRect(x, y - 1, 20, 2);
       }
     });
   }
 
+  // Rejilla o scanlines de la skin. Un único trazado: los cruces de la rejilla
+  // no se pintan dos veces.
+  function drawBackdrop() {
+    const { backdrop } = palette;
+    if (!backdrop) return;
+    ctx.globalAlpha = backdrop.alpha;
+    ctx.fillStyle = backdrop.color;
+    ctx.beginPath();
+    for (let y = 0; y < CANVAS_H; y += backdrop.step) {
+      ctx.rect(0, y, CANVAS_W, 1);
+    }
+    if (backdrop.kind === "grid") {
+      for (let x = 0; x < CANVAS_W; x += backdrop.step) {
+        ctx.rect(x, 0, 1, CANVAS_H);
+      }
+    }
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
   function drawNests() {
     const y = ROW_NESTS * CELL;
     // Juncos en todas las columnas; los nidos los tapan.
-    ctx.fillStyle = PALETTE.reeds;
+    ctx.fillStyle = palette.reeds;
     for (let x = 0; x < CANVAS_W; x += 8) {
       const height = 26 + ((x / 8) % 3) * 6;
       ctx.fillRect(x + 2, y + CELL - height, 4, height);
@@ -355,22 +363,26 @@ export function createRanariaGame(
     NEST_COLS.forEach((col, i) => {
       const x = col * CELL;
       const width = NEST_WIDTH * CELL;
-      fillRound(x + 2, y + 2, width - 4, CELL - 4, 10, PALETTE.nest);
-      ctx.strokeStyle = PALETTE.nestBorder;
+      fillRound(x + 2, y + 2, width - 4, CELL - 4, 10, palette.nest);
+      ctx.strokeStyle = palette.nestBorder;
       ctx.lineWidth = 2;
+      setGlow(palette.nestBorder);
       ctx.stroke();
+      setGlow(null);
       if (nests[i]) drawFrog(x + width / 2, y + CELL / 2, false);
     });
   }
 
   function drawLog(x: number, y: number, width: number) {
-    fillRound(x, y + 6, width, CELL - 12, 12, PALETTE.log);
-    ctx.fillStyle = PALETTE.logLine;
+    setGlow(palette.log);
+    fillRound(x, y + 6, width, CELL - 12, 12, palette.log);
+    setGlow(null);
+    ctx.fillStyle = palette.logLine;
     for (let lx = x + 18; lx < x + width - 24; lx += 34) {
       ctx.fillRect(lx, y + 14, 20, 2);
       ctx.fillRect(lx + 8, y + 25, 18, 2);
     }
-    fillCircle(x + width - 10, y + CELL / 2, 7, PALETTE.logLine);
+    fillCircle(x + width - 10, y + CELL / 2, 7, palette.logLine);
   }
 
   function drawPads(entity: Entity, y: number) {
@@ -384,16 +396,17 @@ export function createRanariaGame(
       const cx = x + CELL / 2;
       const cy = y + CELL / 2;
       if (sunk) {
-        ctx.strokeStyle = PALETTE.padSunk;
+        ctx.strokeStyle = palette.padSunk;
         ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(cx, cy, 14, 0, Math.PI * 2);
+        traceCircle(cx, cy, 14);
         ctx.stroke();
         continue;
       }
-      fillCircle(cx, cy, 17, PALETTE.pad);
+      setGlow(palette.pad);
+      fillCircle(cx, cy, 17, palette.pad);
+      setGlow(null);
       // Muesca y nervios de la hoja.
-      ctx.strokeStyle = PALETTE.padLine;
+      ctx.strokeStyle = palette.padLine;
       ctx.lineWidth = 2;
       ctx.beginPath();
       for (const angle of [-0.9, 0.9, 2.4, -2.4]) {
@@ -412,11 +425,11 @@ export function createRanariaGame(
     width: number,
     dir: 1 | -1,
   ) {
-    const color = VEHICLE_COLORS[kind];
+    const color = palette.vehicles[kind];
     const inset = kind === "moto" ? 13 : kind === "deportivo" ? 10 : 7;
     for (const wx of [x + 10, x + width - 10]) {
-      fillCircle(wx, y + inset, 5, PALETTE.wheel);
-      fillCircle(wx, y + CELL - inset, 5, PALETTE.wheel);
+      fillCircle(wx, y + inset, 5, palette.wheel);
+      fillCircle(wx, y + CELL - inset, 5, palette.wheel);
     }
 
     if (kind === "camion") {
@@ -424,15 +437,20 @@ export function createRanariaGame(
       const cab = 34;
       const boxX = dir === 1 ? x + 2 : x + cab + 4;
       const cabX = dir === 1 ? x + width - cab - 2 : x + 2;
+      setGlow(color);
       fillRound(boxX, y + 6, width - cab - 6, CELL - 12, 3, color);
-      fillRound(cabX, y + 8, cab, CELL - 16, 7, VEHICLE_COLORS.coche);
+      setGlow(palette.truckCab);
+      fillRound(cabX, y + 8, cab, CELL - 16, 7, palette.truckCab);
     } else {
+      setGlow(color);
       fillRound(x + 2, y + inset, width - 4, CELL - inset * 2, 8, color);
     }
 
+    setGlow(null);
+
     // Parabrisas en el morro.
     const glassX = dir === 1 ? x + width - 14 : x + 6;
-    fillRound(glassX, y + 13, 8, CELL - 26, 2, PALETTE.glass);
+    fillRound(glassX, y + 13, 8, CELL - 26, 2, palette.glass);
   }
 
   function drawLanes() {
@@ -452,9 +470,9 @@ export function createRanariaGame(
     ctx.translate(cx, cy);
     ctx.scale(scale, scale);
 
-    ctx.strokeStyle = PALETTE.frogDark;
+    ctx.strokeStyle = palette.frogDark;
     ctx.lineWidth = 5;
-    ctx.lineCap = "round";
+    ctx.lineCap = palette.shape === "square" ? "square" : "round";
     ctx.beginPath();
     const reach = hopping ? 19 : 14;
     for (const sx of [-1, 1]) {
@@ -465,13 +483,16 @@ export function createRanariaGame(
     }
     ctx.stroke();
 
-    ctx.fillStyle = PALETTE.frog;
+    ctx.fillStyle = palette.frog;
     ctx.beginPath();
-    ctx.ellipse(0, 1, 14, 12, 0, 0, Math.PI * 2);
+    if (palette.shape === "square") ctx.rect(-13, -10, 26, 22);
+    else ctx.ellipse(0, 1, 14, 12, 0, 0, Math.PI * 2);
+    setGlow(palette.frog);
     ctx.fill();
+    setGlow(null);
     for (const sx of [-1, 1]) {
-      fillCircle(sx * 7, -9, 5, PALETTE.eye);
-      fillCircle(sx * 7, -10, 2.5, PALETTE.pupil);
+      fillCircle(sx * 7, -9, 5, palette.eye);
+      fillCircle(sx * 7, -10, 2.5, palette.pupil);
     }
     ctx.restore();
   }
@@ -486,7 +507,7 @@ export function createRanariaGame(
     const y = ROW_HUD * CELL;
     ctx.font = "bold 16px monospace";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = PALETTE.text;
+    ctx.fillStyle = palette.text;
     ctx.textAlign = "left";
     ctx.fillText(`PUNTOS ${score}`, 10, y + 17);
     ctx.textAlign = "center";
@@ -498,15 +519,16 @@ export function createRanariaGame(
     const ratio = timeLeft / frogTime(level);
     ctx.fillStyle =
       ratio > 0.5
-        ? PALETTE.timeOk
+        ? palette.timeOk
         : ratio > 0.25
-          ? PALETTE.timeWarn
-          : PALETTE.timeLow;
+          ? palette.timeWarn
+          : palette.timeLow;
     ctx.fillRect(0, y + CELL - 7, CANVAS_W * ratio, 5);
   }
 
   function draw() {
     drawBackground();
+    drawBackdrop();
     drawNests();
     drawLanes();
     if (!gameOver) drawPlayer();
@@ -571,6 +593,10 @@ export function createRanariaGame(
   return {
     setPaused(value: boolean) {
       paused = value;
+    },
+    setSkin(next: SkinId) {
+      // El bucle dibuja también en pausa: el siguiente fotograma ya la usa.
+      palette = RANARIA_SKINS[next];
     },
     destroy() {
       cancelAnimationFrame(frame);

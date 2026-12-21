@@ -88,7 +88,7 @@ export const GAME_REGISTRY: Record<string, GameDefinition> = {
   },
   ranaria: {
     Canvas: RanariaGameCanvas,
-    hasSkins: false, // pendiente: lib/ranaria/skins.ts
+    hasSkins: true,
     initialStats: { score: 0, lives: 3, level: 1 },
     hud: [
       { key: "lives", label: "Vidas", format: "hearts" },
