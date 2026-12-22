@@ -1,12 +1,20 @@
 "use client";
 
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import {
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "@/components/session-provider";
 import {
   authErrorMessage,
   normalizeUsername,
+  OAUTH_FAILED,
   SERVICE_UNAVAILABLE,
   USERNAME_MAX,
   USERNAME_TAKEN,
@@ -128,6 +136,27 @@ function AccountView({
   );
 }
 
+type Provider = "google" | "github";
+
+const PROVIDERS: { id: Provider; label: string; icon: string }[] = [
+  { id: "google", label: "GOOGLE", icon: "◆" },
+  { id: "github", label: "GITHUB", icon: "▣" },
+];
+
+// `failure` es el error al iniciar el acceso; el de la vuelta llega en la URL.
+function ProviderError({ failure }: { failure: string | null }) {
+  const params = useSearchParams();
+  const message =
+    failure ?? (params.get("error") === "oauth" ? OAUTH_FAILED : null);
+  if (!message) return null;
+
+  return (
+    <p className="contact-error social-error" role="alert">
+      {message}
+    </p>
+  );
+}
+
 export function AuthForm() {
   const router = useRouter();
   const { user, loading, logout } = useSession();
@@ -137,6 +166,19 @@ export function AuthForm() {
   const [error, setError] = useState<string | null>(null);
   // Bloquea envíos repetidos antes de que React deshabilite el botón.
   const busyRef = useRef(false);
+  const [providerError, setProviderError] = useState<string | null>(null);
+
+  // Al volver atrás desde el proveedor, el navegador puede restaurar la página
+  // tal como quedó, con los botones bloqueados.
+  useEffect(() => {
+    const restore = (e: PageTransitionEvent) => {
+      if (!e.persisted) return;
+      busyRef.current = false;
+      setBusy(false);
+    };
+    window.addEventListener("pageshow", restore);
+    return () => window.removeEventListener("pageshow", restore);
+  }, []);
 
   const set = (key: keyof Fields, value: string) =>
     setFields((f) => ({ ...f, [key]: value }));
@@ -177,6 +219,26 @@ export function AuthForm() {
     // La ruta se oculta sin desmontarse: no debe conservar la contraseña.
     setFields(EMPTY);
     router.push("/");
+  };
+
+  // Sale de la app hacia el proveedor: si todo va bien, no hay nada que restaurar.
+  const signInWith = async (provider: Provider) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    setProviderError(null);
+
+    try {
+      const { error } = await createClient().auth.signInWithOAuth({
+        provider,
+        options: { redirectTo: `${window.location.origin}/auth/callback` },
+      });
+      if (error) throw error;
+    } catch {
+      busyRef.current = false;
+      setBusy(false);
+      setProviderError(SERVICE_UNAVAILABLE);
+    }
   };
 
   const playAsGuest = async () => {
@@ -302,13 +364,21 @@ export function AuthForm() {
 
       <div className="auth-divider">O CONTINÚA CON</div>
       <div className="social">
-        <button className="btn ghost" type="button">
-          ◆&nbsp; GOOGLE
-        </button>
-        <button className="btn ghost" type="button">
-          ▣&nbsp; GITHUB
-        </button>
+        {PROVIDERS.map(({ id, label, icon }) => (
+          <button
+            key={id}
+            className="btn ghost"
+            type="button"
+            disabled={busy}
+            onClick={() => signInWith(id)}
+          >
+            {icon}&nbsp; {label}
+          </button>
+        ))}
       </div>
+      <Suspense fallback={null}>
+        <ProviderError failure={providerError} />
+      </Suspense>
 
       <div
         style={{
