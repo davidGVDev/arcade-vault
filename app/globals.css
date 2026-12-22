@@ -915,6 +915,8 @@ a { color: inherit; text-decoration: none; }
   font-family: var(--mono);
 }
 .modal .input-row input:focus { border-color: var(--cyan); box-shadow: 0 0 10px rgba(0,245,255,0.35); }
+.modal .input-row input[readonly] { border-style: dashed; color: var(--yellow); }
+.modal .owner-note { margin: -8px 0 14px; font-size: 11px; color: var(--ink-dim); }
 .modal .actions { display: flex; gap: 10px; justify-content: center; margin-top: 18px; flex-wrap: wrap; }
 .toast-saved {
   font-family: var(--pixel);
@@ -979,6 +981,14 @@ a { color: inherit; text-decoration: none; }
   transition: border-color 140ms, box-shadow 140ms;
 }
 .field input:focus { border-color: var(--cyan); box-shadow: 0 0 12px rgba(0,245,255,0.35); }
+.field .hint { margin: 0; font-size: 11px; line-height: 1.5; color: var(--ink-dim); }
+.auth-tabs button:focus-visible { outline: 1px dashed var(--cyan); outline-offset: -4px; }
+.auth-card button:disabled { opacity: 0.5; cursor: wait; pointer-events: none; }
+.account { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; text-align: center; }
+.account p { margin: 0; }
+.account-label, .account-note { font-size: 12px; line-height: 1.6; color: var(--ink-dim); }
+p.account-name { font-family: var(--pixel); font-size: clamp(18px, 6vw, 26px); line-height: 1.4; overflow-wrap: anywhere; }
+p.account-note { margin-bottom: 12px; }
 .auth-divider {
   display: flex; align-items: center; gap: 12px;
   margin: 16px 0;
@@ -987,6 +997,7 @@ a { color: inherit; text-decoration: none; }
 .auth-divider::before, .auth-divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .social { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .social .btn { padding: 12px; font-size: 9px; }
+.auth-card .social-error { margin: 12px 0 0; }
 
 /* ===== salón ===== */
 .av-hall {

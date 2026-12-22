@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 type SaveScoreResult = { ok: true } | { ok: false; error: string };
 
 const SAVE_FAILED = "NO SE PUDO GUARDAR. INTÉNTALO DE NUEVO";
+const NAME_RESERVED = "ESE NOMBRE ES DE UN JUGADOR REGISTRADO";
 
 export async function saveScore(input: {
   gameId: string;
@@ -26,7 +27,22 @@ export async function saveScore(input: {
 
   try {
     const supabase = await createClient();
-    // La base de datos rechaza (RLS) los juegos sin ranking.
+
+    // Sin sesión no se puede usar el nombre de una cuenta. La base de datos lo
+    // impide igualmente: esto solo permite explicar el motivo.
+    const { data: auth } = await supabase.auth.getClaims();
+    if (!auth?.claims) {
+      const { data: owner, error } = await supabase
+        .from("profiles")
+        .select("id")
+        .eq("username", data.name)
+        .maybeSingle();
+      if (error) throw error;
+      if (owner) return { ok: false, error: NAME_RESERVED };
+    }
+
+    // La base de datos rechaza (RLS) los juegos sin ranking y, con sesión,
+    // firma la puntuación con la cuenta.
     const { error } = await supabase.from("scores").insert({
       game_id: data.gameId,
       name: data.name,

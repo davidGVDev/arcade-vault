@@ -72,9 +72,9 @@ export function GamePlayer({ game }: { game: Game }) {
   const savingRef = useRef(false);
   // Cambiar la key del canvas lo remonta y crea una partida nueva.
   const [match, setMatch] = useState(0);
-  // null = sin editar: se usa el nombre de la sesión (que carga tras montar) o INVITADO
+  // Con sesión se firma con el usuario de la cuenta; sin ella, con un nombre libre.
   const [nameEdit, setNameEdit] = useState<string | null>(null);
-  const name = nameEdit ?? (normalizeName(user?.name ?? "") || "INVITADO");
+  const name = user?.name ?? nameEdit ?? "INVITADO";
   const canSave = game.hasLeaderboard && run.score > 0;
 
   // Puntuación simulada: solo corre en el cliente, dentro del efecto.
@@ -326,9 +326,11 @@ export function GamePlayer({ game }: { game: Game }) {
                             .slice(0, SCORE_LIMITS.name),
                         )
                       }
+                      readOnly={user !== null}
                       disabled={save.status === "saving"}
                       placeholder="TUS INICIALES"
                       aria-label="Tu nombre"
+                      aria-describedby={user ? "score-owner" : undefined}
                     />
                     <button
                       type="submit"
@@ -344,6 +346,11 @@ export function GamePlayer({ game }: { game: Game }) {
                           : "GUARDAR PUNTUACIÓN"}
                     </button>
                   </div>
+                  {user && (
+                    <p className="owner-note" id="score-owner">
+                      Se guarda con el nombre de tu cuenta.
+                    </p>
+                  )}
                   {save.status === "error" && (
                     <p className="contact-error" role="alert">
                       {save.message}
