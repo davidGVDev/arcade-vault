@@ -1,27 +1,123 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "@/components/session-provider";
+import {
+  authErrorMessage,
+  normalizeUsername,
+  SERVICE_UNAVAILABLE,
+  USERNAME_MAX,
+  USERNAME_TAKEN,
+  validateSignIn,
+  validateSignUp,
+} from "@/lib/auth";
+import { createClient } from "@/lib/supabase/client";
 
 type Tab = "in" | "up";
 
+type Fields = { username: string; email: string; password: string };
+
+const EMPTY: Fields = { username: "", email: "", password: "" };
+
+// `null` si el usuario está libre; si no, el mensaje de error.
+async function checkUsername(
+  supabase: ReturnType<typeof createClient>,
+  username: string,
+): Promise<string | null> {
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("id")
+    .eq("username", username)
+    .maybeSingle();
+  if (error) return SERVICE_UNAVAILABLE;
+  return data ? USERNAME_TAKEN : null;
+}
+
+// Devuelven el mensaje de error, o `null` si la sesión queda iniciada.
+async function signIn({ email, password }: Fields): Promise<string | null> {
+  const { error } = await createClient().auth.signInWithPassword({
+    email: email.trim(),
+    password,
+  });
+  return error ? authErrorMessage(error.code) : null;
+}
+
+async function signUp(fields: Fields): Promise<string | null> {
+  const supabase = createClient();
+  const username = normalizeUsername(fields.username);
+
+  const taken = await checkUsername(supabase, username);
+  if (taken) return taken;
+
+  const { error } = await supabase.auth.signUp({
+    email: fields.email.trim(),
+    password: fields.password,
+    options: { data: { username } },
+  });
+  if (!error) return null;
+
+  // Si otra persona registra el usuario entre la comprobación y el alta, falla
+  // la base de datos y Supabase devuelve un error genérico.
+  if (error.code === "unexpected_failure") {
+    return (await checkUsername(supabase, username)) ?? SERVICE_UNAVAILABLE;
+  }
+  return authErrorMessage(error.code);
+}
+
 export function AuthForm() {
   const router = useRouter();
-  const { login, logout } = useSession();
+  const { logout } = useSession();
   const [tab, setTab] = useState<Tab>("in");
-  const [username, setUsername] = useState("");
-  const [pass, setPass] = useState("");
-  const [email, setEmail] = useState("");
+  const [fields, setFields] = useState<Fields>(EMPTY);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // Bloquea envíos repetidos antes de que React deshabilite el botón.
+  const busyRef = useRef(false);
 
-  const submit = (e: FormEvent<HTMLFormElement>) => {
+  const set = (key: keyof Fields, value: string) =>
+    setFields((f) => ({ ...f, [key]: value }));
+
+  const selectTab = (next: Tab) => {
+    setTab(next);
+    setError(null);
+  };
+
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    login({ name: (username || "PLAYER1").toUpperCase().slice(0, 10) });
+    if (busyRef.current) return;
+
+    const invalid =
+      tab === "in" ? validateSignIn(fields) : validateSignUp(fields);
+    if (invalid) {
+      setError(invalid);
+      return;
+    }
+
+    busyRef.current = true;
+    setBusy(true);
+    setError(null);
+
+    let failure: string | null;
+    try {
+      failure = await (tab === "in" ? signIn(fields) : signUp(fields));
+    } catch {
+      failure = SERVICE_UNAVAILABLE;
+    }
+
+    busyRef.current = false;
+    setBusy(false);
+    if (failure) {
+      setError(failure);
+      return;
+    }
+    // La ruta se oculta sin desmontarse: no debe conservar la contraseña.
+    setFields(EMPTY);
     router.push("/");
   };
 
-  const playAsGuest = () => {
-    logout();
+  const playAsGuest = async () => {
+    await logout();
     router.push("/");
   };
 
@@ -48,55 +144,85 @@ export function AuthForm() {
           <button
             type="button"
             className={tab === "in" ? "on" : ""}
-            onClick={() => setTab("in")}
+            aria-pressed={tab === "in"}
+            disabled={busy}
+            onClick={() => selectTab("in")}
           >
             INICIAR SESIÓN
           </button>
           <button
             type="button"
             className={tab === "up" ? "on" : ""}
-            onClick={() => setTab("up")}
+            aria-pressed={tab === "up"}
+            disabled={busy}
+            onClick={() => selectTab("up")}
           >
             CREAR CUENTA
           </button>
         </div>
 
-        <form onSubmit={submit}>
-          <div className="field">
-            <label>Usuario</label>
-            <input
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              placeholder="px_kai"
-            />
-          </div>
+        <form onSubmit={submit} noValidate>
           {tab === "up" && (
             <div className="field slide-in">
-              <label>Correo electrónico</label>
+              <label htmlFor="auth-username">Usuario</label>
               <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="jugador@vault.gg"
+                id="auth-username"
+                value={fields.username}
+                onChange={(e) => set("username", e.target.value.toUpperCase())}
+                placeholder="PX_KAI"
+                maxLength={USERNAME_MAX}
+                autoComplete="username"
+                autoCapitalize="characters"
+                spellCheck={false}
+                aria-describedby="auth-username-hint"
               />
+              <p className="hint" id="auth-username-hint">
+                Así saldrás en los rankings. No se puede cambiar.
+              </p>
             </div>
           )}
           <div className="field">
-            <label>Contraseña</label>
+            <label htmlFor="auth-email">Correo electrónico</label>
             <input
-              type="password"
-              value={pass}
-              onChange={(e) => setPass(e.target.value)}
-              placeholder="••••••••"
+              id="auth-email"
+              type="email"
+              value={fields.email}
+              onChange={(e) => set("email", e.target.value)}
+              placeholder="jugador@vault.gg"
+              autoComplete="email"
             />
           </div>
+          <div className="field">
+            <label htmlFor="auth-password">Contraseña</label>
+            <input
+              id="auth-password"
+              type="password"
+              value={fields.password}
+              onChange={(e) => set("password", e.target.value)}
+              placeholder="••••••••"
+              autoComplete={tab === "in" ? "current-password" : "new-password"}
+            />
+          </div>
+
+          {error && (
+            <p className="contact-error" role="alert">
+              {error}
+            </p>
+          )}
 
           <button
             className="btn lg"
             type="submit"
+            disabled={busy}
             style={{ width: "100%", marginTop: 8 }}
           >
-            {tab === "in" ? "ENTRAR AL VAULT" : "CREAR Y JUGAR"}
+            {tab === "in"
+              ? busy
+                ? "ENTRANDO…"
+                : "ENTRAR AL VAULT"
+              : busy
+                ? "CREANDO CUENTA…"
+                : "CREAR Y JUGAR"}
           </button>
         </form>
 
@@ -104,6 +230,7 @@ export function AuthForm() {
           type="button"
           className="btn ghost"
           style={{ width: "100%", marginTop: 10 }}
+          disabled={busy}
           onClick={playAsGuest}
         >
           JUGAR COMO INVITADO

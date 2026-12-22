@@ -10,67 +10,90 @@ import {
   type ReactNode,
 } from "react";
 
+import { createClient } from "@/lib/supabase/client";
+
 export interface SessionUser {
-  /** MAYÚSCULAS, máx. 10 caracteres */
+  id: string;
+  /** `profiles.username`: mayúsculas, máx. 10 caracteres */
   name: string;
 }
 
 interface SessionContextValue {
   user: SessionUser | null;
-  login: (user: SessionUser) => void;
-  logout: () => void;
+  /** `true` hasta conocer la sesión. */
+  loading: boolean;
+  logout: () => Promise<void>;
 }
-
-const STORAGE_KEY = "av_user";
 
 const SessionContext = createContext<SessionContextValue | null>(null);
 
-function readStoredUser(): SessionUser | null {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    const parsed: unknown = JSON.parse(raw);
-    if (
-      parsed &&
-      typeof parsed === "object" &&
-      typeof (parsed as SessionUser).name === "string"
-    ) {
-      return { name: (parsed as SessionUser).name };
-    }
-  } catch {
-    // localStorage bloqueado o JSON inválido: sin sesión
-  }
-  return null;
-}
-
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  // Se lee tras montar para evitar diferencias de hidratación con el servidor.
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setUser(readStoredUser());
+    let supabase: ReturnType<typeof createClient>;
+    try {
+      supabase = createClient();
+    } catch {
+      // Sin variables de Supabase no hay sesión posible.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setLoading(false);
+      return;
+    }
+
+    let active = true;
+    // Solo se aplica la lectura del último cambio de sesión.
+    let latest = 0;
+    let loadedId: string | null = null;
+
+    const apply = async (userId: string | null) => {
+      const current = ++latest;
+      let next: SessionUser | null = null;
+      if (userId) {
+        const { data } = await supabase
+          .from("profiles")
+          .select("username")
+          .eq("id", userId)
+          .maybeSingle();
+        if (data) next = { id: userId, name: data.username };
+      }
+      if (!active || current !== latest) return;
+      loadedId = next?.id ?? null;
+      setUser(next);
+      setLoading(false);
+    };
+
+    // Emite la sesión guardada al suscribirse y después cada cambio.
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      const userId = session?.user.id ?? null;
+      // Renovar el token no cambia el perfil.
+      if (userId && userId === loadedId) return;
+      // Llamar a Supabase dentro de este callback puede bloquear el cliente.
+      setTimeout(() => void apply(userId), 0);
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
-  const login = useCallback((next: SessionUser) => {
-    setUser(next);
+  const logout = useCallback(async () => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      // Solo este navegador: las sesiones de otros dispositivos siguen.
+      await createClient().auth.signOut({ scope: "local" });
     } catch {
-      // sin persistencia
+      // Sin Supabase no hay sesión que cerrar.
     }
   }, []);
 
-  const logout = useCallback(() => {
-    setUser(null);
-    try {
-      localStorage.removeItem(STORAGE_KEY);
-    } catch {
-      // sin persistencia
-    }
-  }, []);
-
-  const value = useMemo(() => ({ user, login, logout }), [user, login, logout]);
+  const value = useMemo(
+    () => ({ user, loading, logout }),
+    [user, loading, logout],
+  );
 
   return (
     <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
