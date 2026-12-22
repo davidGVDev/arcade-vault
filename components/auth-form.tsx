@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "@/components/session-provider";
 import {
@@ -65,9 +66,71 @@ async function signUp(fields: Fields): Promise<string | null> {
   return authErrorMessage(error.code);
 }
 
+function AuthCard({ children }: { children: ReactNode }) {
+  return (
+    <div className="av-auth-wrap fade-in">
+      <div className="auth-card">
+        <div className="auth-header">
+          <div className="mark"></div>
+          <h2 className="neon-cyan">ARCADE VAULT</h2>
+          <div
+            className="mono"
+            style={{
+              fontSize: 11,
+              color: "var(--ink-faint)",
+              letterSpacing: "0.16em",
+              marginTop: 6,
+            }}
+          >
+            ACCESO AL SISTEMA · v2.6
+          </div>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function AccountView({
+  name,
+  onLogout,
+}: {
+  name: string;
+  onLogout: () => Promise<void>;
+}) {
+  const [busy, setBusy] = useState(false);
+
+  const close = async () => {
+    setBusy(true);
+    await onLogout();
+    setBusy(false);
+  };
+
+  return (
+    <div className="account">
+      <p className="account-label">Has entrado como</p>
+      <p className="account-name neon-yellow">{name}</p>
+      <p className="account-note">
+        Tus puntuaciones se guardan con este nombre.
+      </p>
+      <Link href="/games" className="btn lg">
+        IR A LA BIBLIOTECA
+      </Link>
+      <button
+        type="button"
+        className="btn magenta"
+        disabled={busy}
+        onClick={close}
+      >
+        {busy ? "CERRANDO…" : "CERRAR SESIÓN"}
+      </button>
+    </div>
+  );
+}
+
 export function AuthForm() {
   const router = useRouter();
-  const { logout } = useSession();
+  const { user, loading, logout } = useSession();
   const [tab, setTab] = useState<Tab>("in");
   const [fields, setFields] = useState<Fields>(EMPTY);
   const [busy, setBusy] = useState(false);
@@ -121,143 +184,143 @@ export function AuthForm() {
     router.push("/");
   };
 
+  if (loading) {
+    return (
+      <AuthCard>
+        <p className="account account-label" role="status">
+          Comprobando tu sesión…
+        </p>
+      </AuthCard>
+    );
+  }
+
+  if (user) {
+    return (
+      <AuthCard>
+        <AccountView name={user.name} onLogout={logout} />
+      </AuthCard>
+    );
+  }
+
   return (
-    <div className="av-auth-wrap fade-in">
-      <div className="auth-card">
-        <div className="auth-header">
-          <div className="mark"></div>
-          <h2 className="neon-cyan">ARCADE VAULT</h2>
-          <div
-            className="mono"
-            style={{
-              fontSize: 11,
-              color: "var(--ink-faint)",
-              letterSpacing: "0.16em",
-              marginTop: 6,
-            }}
-          >
-            ACCESO AL SISTEMA · v2.6
-          </div>
-        </div>
-
-        <div className="auth-tabs">
-          <button
-            type="button"
-            className={tab === "in" ? "on" : ""}
-            aria-pressed={tab === "in"}
-            disabled={busy}
-            onClick={() => selectTab("in")}
-          >
-            INICIAR SESIÓN
-          </button>
-          <button
-            type="button"
-            className={tab === "up" ? "on" : ""}
-            aria-pressed={tab === "up"}
-            disabled={busy}
-            onClick={() => selectTab("up")}
-          >
-            CREAR CUENTA
-          </button>
-        </div>
-
-        <form onSubmit={submit} noValidate>
-          {tab === "up" && (
-            <div className="field slide-in">
-              <label htmlFor="auth-username">Usuario</label>
-              <input
-                id="auth-username"
-                value={fields.username}
-                onChange={(e) => set("username", e.target.value.toUpperCase())}
-                placeholder="PX_KAI"
-                maxLength={USERNAME_MAX}
-                autoComplete="username"
-                autoCapitalize="characters"
-                spellCheck={false}
-                aria-describedby="auth-username-hint"
-              />
-              <p className="hint" id="auth-username-hint">
-                Así saldrás en los rankings. No se puede cambiar.
-              </p>
-            </div>
-          )}
-          <div className="field">
-            <label htmlFor="auth-email">Correo electrónico</label>
-            <input
-              id="auth-email"
-              type="email"
-              value={fields.email}
-              onChange={(e) => set("email", e.target.value)}
-              placeholder="jugador@vault.gg"
-              autoComplete="email"
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="auth-password">Contraseña</label>
-            <input
-              id="auth-password"
-              type="password"
-              value={fields.password}
-              onChange={(e) => set("password", e.target.value)}
-              placeholder="••••••••"
-              autoComplete={tab === "in" ? "current-password" : "new-password"}
-            />
-          </div>
-
-          {error && (
-            <p className="contact-error" role="alert">
-              {error}
-            </p>
-          )}
-
-          <button
-            className="btn lg"
-            type="submit"
-            disabled={busy}
-            style={{ width: "100%", marginTop: 8 }}
-          >
-            {tab === "in"
-              ? busy
-                ? "ENTRANDO…"
-                : "ENTRAR AL VAULT"
-              : busy
-                ? "CREANDO CUENTA…"
-                : "CREAR Y JUGAR"}
-          </button>
-        </form>
-
+    <AuthCard>
+      <div className="auth-tabs">
         <button
           type="button"
-          className="btn ghost"
-          style={{ width: "100%", marginTop: 10 }}
+          className={tab === "in" ? "on" : ""}
+          aria-pressed={tab === "in"}
           disabled={busy}
-          onClick={playAsGuest}
+          onClick={() => selectTab("in")}
         >
-          JUGAR COMO INVITADO
+          INICIAR SESIÓN
         </button>
-
-        <div className="auth-divider">O CONTINÚA CON</div>
-        <div className="social">
-          <button className="btn ghost" type="button">
-            ◆&nbsp; GOOGLE
-          </button>
-          <button className="btn ghost" type="button">
-            ▣&nbsp; GITHUB
-          </button>
-        </div>
-
-        <div
-          style={{
-            marginTop: 18,
-            textAlign: "center",
-            fontSize: 11,
-            color: "var(--ink-faint)",
-            letterSpacing: "0.1em",
-          }}
+        <button
+          type="button"
+          className={tab === "up" ? "on" : ""}
+          aria-pressed={tab === "up"}
+          disabled={busy}
+          onClick={() => selectTab("up")}
         >
-          AL ENTRAR ACEPTAS LOS TÉRMINOS DEL SALÓN ARCADE
-        </div>
+          CREAR CUENTA
+        </button>
       </div>
-    </div>
+
+      <form onSubmit={submit} noValidate>
+        {tab === "up" && (
+          <div className="field slide-in">
+            <label htmlFor="auth-username">Usuario</label>
+            <input
+              id="auth-username"
+              value={fields.username}
+              onChange={(e) => set("username", e.target.value.toUpperCase())}
+              placeholder="PX_KAI"
+              maxLength={USERNAME_MAX}
+              autoComplete="username"
+              autoCapitalize="characters"
+              spellCheck={false}
+              aria-describedby="auth-username-hint"
+            />
+            <p className="hint" id="auth-username-hint">
+              Así saldrás en los rankings. No se puede cambiar.
+            </p>
+          </div>
+        )}
+        <div className="field">
+          <label htmlFor="auth-email">Correo electrónico</label>
+          <input
+            id="auth-email"
+            type="email"
+            value={fields.email}
+            onChange={(e) => set("email", e.target.value)}
+            placeholder="jugador@vault.gg"
+            autoComplete="email"
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="auth-password">Contraseña</label>
+          <input
+            id="auth-password"
+            type="password"
+            value={fields.password}
+            onChange={(e) => set("password", e.target.value)}
+            placeholder="••••••••"
+            autoComplete={tab === "in" ? "current-password" : "new-password"}
+          />
+        </div>
+
+        {error && (
+          <p className="contact-error" role="alert">
+            {error}
+          </p>
+        )}
+
+        <button
+          className="btn lg"
+          type="submit"
+          disabled={busy}
+          style={{ width: "100%", marginTop: 8 }}
+        >
+          {tab === "in"
+            ? busy
+              ? "ENTRANDO…"
+              : "ENTRAR AL VAULT"
+            : busy
+              ? "CREANDO CUENTA…"
+              : "CREAR Y JUGAR"}
+        </button>
+      </form>
+
+      <button
+        type="button"
+        className="btn ghost"
+        style={{ width: "100%", marginTop: 10 }}
+        disabled={busy}
+        onClick={playAsGuest}
+      >
+        JUGAR COMO INVITADO
+      </button>
+
+      <div className="auth-divider">O CONTINÚA CON</div>
+      <div className="social">
+        <button className="btn ghost" type="button">
+          ◆&nbsp; GOOGLE
+        </button>
+        <button className="btn ghost" type="button">
+          ▣&nbsp; GITHUB
+        </button>
+      </div>
+
+      <div
+        style={{
+          marginTop: 18,
+          textAlign: "center",
+          fontSize: 11,
+          color: "var(--ink-faint)",
+          letterSpacing: "0.1em",
+        }}
+      >
+        AL ENTRAR ACEPTAS LOS TÉRMINOS DEL SALÓN ARCADE
+      </div>
+    </AuthCard>
   );
 }

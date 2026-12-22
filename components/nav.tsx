@@ -32,7 +32,7 @@ function ActiveNav() {
 
 function NavView({ section }: { section: Section | null }) {
   const [open, setOpen] = useState(false);
-  const { user, logout } = useSession();
+  const { user, loading, logout } = useSession();
   const cls = (s: Section) => (section === s ? "active" : undefined);
   const close = () => setOpen(false);
 
@@ -64,8 +64,21 @@ function NavView({ section }: { section: Section | null }) {
           <span className="coin"></span>
           <span>CRÉDITOS · 03</span>
         </div>
-        {user ? (
-          <button className="btn ghost auth-btn" onClick={logout}>
+        {loading ? (
+          // Reserva el hueco para que la barra no salte al conocer la sesión.
+          <span
+            className="btn auth-btn"
+            style={{ visibility: "hidden" }}
+            aria-hidden="true"
+          >
+            Iniciar Sesión
+          </span>
+        ) : user ? (
+          <button
+            className="btn ghost auth-btn"
+            onClick={logout}
+            title="Cerrar sesión"
+          >
             {user.name} ▾
           </button>
         ) : (
@@ -102,9 +115,11 @@ function NavView({ section }: { section: Section | null }) {
         <Link href="/about" className={cls("about")} onClick={close}>
           Acerca de
         </Link>
-        <Link href="/login" className={cls("auth")} onClick={close}>
-          {user ? "Cuenta" : "Iniciar Sesión"}
-        </Link>
+        {!loading && (
+          <Link href="/login" className={cls("auth")} onClick={close}>
+            {user ? "Cuenta" : "Iniciar Sesión"}
+          </Link>
+        )}
         <div style={{ flex: 1 }}></div>
         <div
           className="pixel"
